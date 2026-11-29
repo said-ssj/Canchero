@@ -65,7 +65,8 @@ class VenueCatalogQueriesTest {
         assertTrue(service.listVenues("Otra ciudad", null, null).isEmpty());
         jdbc.execute("alter table sede add column estado_verificacion varchar(30) default 'BORRADOR'");
         var previewService = new VenueService(jdbc);
-        assertTrue(previewService.listVenues(null, null, null).isEmpty());
+        assertEquals(20, previewService.listVenues(null, null, null).size());
+        assertTrue(previewService.listVenues(null, null, null).stream().noneMatch(v -> v.verificada()));
         previewService.configureLocalPreview(new org.springframework.mock.env.MockEnvironment()
                 .withProperty("APP_ENVIRONMENT", "development")
                 .withProperty("server.address", "127.0.0.1")

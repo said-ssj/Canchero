@@ -60,7 +60,10 @@ public class VenueService extends JdbcSupport {
     }
 
     private String publicVerificationFilter() {
-        return " ";
+        if (!hasVerificationColumn) {
+            return " ";
+        }
+        return " and s.estado_verificacion != 'SUSPENDIDA' ";
     }
 
     public VenueService(JdbcTemplate jdbc) {
