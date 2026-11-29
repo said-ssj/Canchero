@@ -1973,6 +1973,8 @@ export class DatabaseService {
       fotos: fotos.length ? fotos : [fallbackFoto],
       amenidades: Array.from(amenidadesSet),
       canchas: courts,
+      verificada: sede.verificada !== false && sede.verificado !== false,
+      destacada: !!sede.destacada || !!sede.destacado,
       descripcion: sede.descripcion,
       telefono: sede.telefono,
     };

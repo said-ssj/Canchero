@@ -458,9 +458,20 @@
               <div class="venue-body">
                 <div class="row spread venue-title-row">
                   <h3 class="venue-title">{{ venue.nombre }}</h3>
-                  <span class="badge success">{{
-                    venue.verificada ? 'Cancha verificada' : 'Sede activa'
-                  }}</span>
+                  <div
+                    class="venue-status-badges"
+                    style="display: flex; gap: 6px; align-items: center"
+                  >
+                    @if (venue.verificada) {
+                      <span class="badge badge-verified" title="Sede verificada por Canchero">
+                        <span class="material-symbols-outlined icon-14" aria-hidden="true"
+                          >verified</span
+                        >
+                        Verificada
+                      </span>
+                    }
+                    <span class="badge success">Sede activa</span>
+                  </div>
                 </div>
 
                 <p class="venue-location">

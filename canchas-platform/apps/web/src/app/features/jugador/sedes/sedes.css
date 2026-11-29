@@ -3,6 +3,32 @@
    Filtros dinámicos a la izquierda + tarjetas de sedes estándar
    ========================================================================== */
 
+/* Badge de verificación */
+.badge-verified {
+  background: rgba(37, 99, 235, 0.12) !important;
+  color: #1d4ed8 !important;
+  border: 1px solid rgba(59, 130, 246, 0.25) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  font-weight: 700 !important;
+  font-size: 11px !important;
+}
+
+:host-context(.dark-theme) .badge-verified,
+[data-theme='dark'] .badge-verified {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #60a5fa !important;
+  border-color: rgba(96, 165, 250, 0.35) !important;
+}
+
+.icon-14 {
+  font-size: 14px !important;
+  width: 14px !important;
+  height: 14px !important;
+  line-height: 14px !important;
+}
+
 .catalog-layout {
   display: grid;
   grid-template-columns: 244px minmax(0, 1fr);

@@ -15,6 +15,8 @@ export interface Venue {
   amenidades: string[];
   canchas: Court[];
   favorita?: boolean;
+  verificada?: boolean;
+  destacada?: boolean;
   descripcion?: string;
   telefono?: string;
   ruc_facturacion?: string;
