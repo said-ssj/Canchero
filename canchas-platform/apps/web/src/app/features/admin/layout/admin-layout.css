@@ -128,20 +128,238 @@
 /* Barra lateral: items con esquinas de 4px según estándar Canchero */
 .mat-admin-shell .admin-sidebar {
   border-radius: 0 !important;
+  background: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
 }
 
+:host-context(.dark-theme) .mat-admin-shell .admin-sidebar,
+:host-context([data-theme='dark']) .mat-admin-shell .admin-sidebar,
+:root.dark-theme .mat-admin-shell .admin-sidebar,
+body.dark-theme .mat-admin-shell .admin-sidebar {
+  background: #171717 !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Encabezado y Marca del Sidebar en modo claro y oscuro */
+.mat-admin-shell .sidebar-header {
+  border-bottom: 1px solid #f1f5f9 !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .sidebar-header,
+:host-context([data-theme='dark']) .mat-admin-shell .sidebar-header,
+:root.dark-theme .mat-admin-shell .sidebar-header,
+body.dark-theme .mat-admin-shell .sidebar-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.mat-admin-shell .sidebar-brand-name {
+  color: #0f172a !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .sidebar-brand-name,
+:host-context([data-theme='dark']) .mat-admin-shell .sidebar-brand-name,
+:root.dark-theme .mat-admin-shell .sidebar-brand-name,
+body.dark-theme .mat-admin-shell .sidebar-brand-name {
+  color: #ffffff !important;
+}
+
+.mat-admin-shell .sidebar-nav-heading {
+  color: #64748b !important;
+}
+
+.mat-admin-shell .sidebar-nav-heading:not(:first-child) {
+  border-top: 1px solid #f1f5f9 !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .sidebar-nav-heading,
+:host-context([data-theme='dark']) .mat-admin-shell .sidebar-nav-heading,
+:root.dark-theme .mat-admin-shell .sidebar-nav-heading,
+body.dark-theme .mat-admin-shell .sidebar-nav-heading {
+  color: #9298a1 !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .sidebar-nav-heading:not(:first-child),
+:host-context([data-theme='dark']) .mat-admin-shell .sidebar-nav-heading:not(:first-child),
+:root.dark-theme .mat-admin-shell .sidebar-nav-heading:not(:first-child),
+body.dark-theme .mat-admin-shell .sidebar-nav-heading:not(:first-child) {
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Items de navegación del sidebar */
 .mat-admin-shell .sidebar-nav-item,
-.mat-admin-shell .sidebar-nav-item.active,
-.sidebar-nav-item,
-.sidebar-nav-item.active,
-.mat-admin-shell .btn-logout-sidebar,
-.btn-logout-sidebar {
-  border-radius: 4px !important;
+.sidebar-nav-item {
+  color: #334155 !important;
 }
 
+.mat-admin-shell .sidebar-nav-item:hover:not(.active) {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .sidebar-nav-item,
+:host-context([data-theme='dark']) .mat-admin-shell .sidebar-nav-item,
+:root.dark-theme .mat-admin-shell .sidebar-nav-item,
+body.dark-theme .mat-admin-shell .sidebar-nav-item,
+:host-context(.dark-theme) .sidebar-nav-item,
+:host-context([data-theme='dark']) .sidebar-nav-item,
+:root.dark-theme .sidebar-nav-item,
+body.dark-theme .sidebar-nav-item {
+  color: #cbd5e1 !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .sidebar-nav-item:hover:not(.active),
+:host-context([data-theme='dark']) .mat-admin-shell .sidebar-nav-item:hover:not(.active),
+:root.dark-theme .mat-admin-shell .sidebar-nav-item:hover:not(.active),
+body.dark-theme .mat-admin-shell .sidebar-nav-item:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f1f5f9 !important;
+}
+
+.mat-admin-shell .sidebar-nav-item.active,
+.sidebar-nav-item.active {
+  background: var(--can-color-primary, #27802d) !important;
+  color: #ffffff !important;
+}
+
+/* Pie del sidebar y perfil de usuario */
 .mat-admin-shell .sidebar-footer {
   margin: 0 !important;
   border-radius: 0 !important;
+  border-top: 1px solid #f1f5f9 !important;
+  background: #f8fafc !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .sidebar-footer,
+:host-context([data-theme='dark']) .mat-admin-shell .sidebar-footer,
+:root.dark-theme .mat-admin-shell .sidebar-footer,
+body.dark-theme .mat-admin-shell .sidebar-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(0, 0, 0, 0.35) !important;
+}
+
+.mat-admin-shell .user-profile-info strong {
+  color: #0f172a !important;
+}
+
+.mat-admin-shell .user-profile-info span {
+  color: #64748b !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .user-profile-info strong,
+:host-context([data-theme='dark']) .mat-admin-shell .user-profile-info strong,
+:root.dark-theme .mat-admin-shell .user-profile-info strong,
+body.dark-theme .mat-admin-shell .user-profile-info strong {
+  color: #ffffff !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .user-profile-info span,
+:host-context([data-theme='dark']) .mat-admin-shell .user-profile-info span,
+:root.dark-theme .mat-admin-shell .user-profile-info span,
+body.dark-theme .mat-admin-shell .user-profile-info span {
+  color: #94a3b8 !important;
+}
+
+/* Botón Cerrar Sesión en Sidebar */
+.mat-admin-shell .sidebar-footer .btn-logout-sidebar.mat-mdc-button,
+.mat-admin-shell .btn-logout-sidebar,
+.btn-logout-sidebar {
+  color: #334155 !important;
+  background: #e2e8f0 !important;
+  opacity: 1 !important;
+}
+
+.mat-admin-shell .sidebar-footer .btn-logout-sidebar.mat-mdc-button:hover,
+.mat-admin-shell .btn-logout-sidebar:hover,
+.btn-logout-sidebar:hover {
+  color: #0f172a !important;
+  background: #cbd5e1 !important;
+}
+
+:host-context(.dark-theme) .mat-admin-shell .sidebar-footer .btn-logout-sidebar.mat-mdc-button,
+:host-context([data-theme='dark'])
+  .mat-admin-shell
+  .sidebar-footer
+  .btn-logout-sidebar.mat-mdc-button,
+:root.dark-theme .mat-admin-shell .sidebar-footer .btn-logout-sidebar.mat-mdc-button,
+body.dark-theme .mat-admin-shell .sidebar-footer .btn-logout-sidebar.mat-mdc-button,
+:host-context(.dark-theme) .mat-admin-shell .btn-logout-sidebar,
+:host-context([data-theme='dark']) .mat-admin-shell .btn-logout-sidebar,
+:root.dark-theme .mat-admin-shell .btn-logout-sidebar,
+body.dark-theme .mat-admin-shell .btn-logout-sidebar,
+:host-context(.dark-theme) .btn-logout-sidebar,
+:host-context([data-theme='dark']) .btn-logout-sidebar,
+:root.dark-theme .btn-logout-sidebar,
+body.dark-theme .btn-logout-sidebar {
+  color: #f8fafc !important;
+  background: #252525 !important;
+}
+
+:host-context(.dark-theme)
+  .mat-admin-shell
+  .sidebar-footer
+  .btn-logout-sidebar.mat-mdc-button:hover,
+:host-context([data-theme='dark'])
+  .mat-admin-shell
+  .sidebar-footer
+  .btn-logout-sidebar.mat-mdc-button:hover,
+:root.dark-theme .mat-admin-shell .sidebar-footer .btn-logout-sidebar.mat-mdc-button:hover,
+body.dark-theme .mat-admin-shell .sidebar-footer .btn-logout-sidebar.mat-mdc-button:hover,
+:host-context(.dark-theme) .mat-admin-shell .btn-logout-sidebar:hover,
+:host-context([data-theme='dark']) .mat-admin-shell .btn-logout-sidebar:hover,
+:root.dark-theme .mat-admin-shell .btn-logout-sidebar:hover,
+body.dark-theme .mat-admin-shell .btn-logout-sidebar:hover,
+:host-context(.dark-theme) .btn-logout-sidebar:hover,
+:host-context([data-theme='dark']) .btn-logout-sidebar:hover,
+:root.dark-theme .btn-logout-sidebar:hover,
+body.dark-theme .btn-logout-sidebar:hover {
+  color: #ffffff !important;
+  background: #343434 !important;
+}
+
+/* Scrollbar en modo claro y oscuro */
+:host ::ng-deep #adminSidebar > .mat-drawer-inner-container {
+  scrollbar-color: #cbd5e1 #ffffff;
+}
+
+:host ::ng-deep #adminSidebar > .mat-drawer-inner-container::-webkit-scrollbar-track {
+  background: #ffffff;
+}
+
+:host ::ng-deep #adminSidebar > .mat-drawer-inner-container::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+:host-context(.dark-theme) ::ng-deep #adminSidebar > .mat-drawer-inner-container,
+:host-context([data-theme='dark']) ::ng-deep #adminSidebar > .mat-drawer-inner-container,
+:root.dark-theme #adminSidebar > .mat-drawer-inner-container,
+body.dark-theme #adminSidebar > .mat-drawer-inner-container {
+  scrollbar-color: #535353 #171717;
+}
+
+:host-context(.dark-theme)
+  ::ng-deep
+  #adminSidebar
+  > .mat-drawer-inner-container::-webkit-scrollbar-track,
+:host-context([data-theme='dark'])
+  ::ng-deep
+  #adminSidebar
+  > .mat-drawer-inner-container::-webkit-scrollbar-track,
+:root.dark-theme #adminSidebar > .mat-drawer-inner-container::-webkit-scrollbar-track,
+body.dark-theme #adminSidebar > .mat-drawer-inner-container::-webkit-scrollbar-track {
+  background: #171717;
+}
+
+:host-context(.dark-theme)
+  ::ng-deep
+  #adminSidebar
+  > .mat-drawer-inner-container::-webkit-scrollbar-thumb,
+:host-context([data-theme='dark'])
+  ::ng-deep
+  #adminSidebar
+  > .mat-drawer-inner-container::-webkit-scrollbar-thumb,
+:root.dark-theme #adminSidebar > .mat-drawer-inner-container::-webkit-scrollbar-thumb,
+body.dark-theme #adminSidebar > .mat-drawer-inner-container::-webkit-scrollbar-thumb {
+  background: #535353;
 }
 
 /* Conservar únicamente la foto/avatar circular del usuario y los badges */
