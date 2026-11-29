@@ -18,7 +18,7 @@ describe('DatabaseService catalog lifecycle', () => {
     environment.localCatalogPreview = configuredPreview;
   });
 
-  it('muestra borradores en vista local sin convertirlos en sedes verificadas', () => {
+  it('muestra todas las sedes activas en el catálogo público', () => {
     vi.spyOn(loader, 'cargarDatosIniciales').mockResolvedValue(undefined);
     TestBed.configureTestingModule({ providers: [{ provide: HttpClient, useValue: {} }] });
     const service = TestBed.inject(DatabaseService);
@@ -27,12 +27,9 @@ describe('DatabaseService catalog lifecycle', () => {
       { id: 2, activo: true, estadoVerificacion: 'SUSPENDIDA' },
     ]);
     service.canchas.set([1, 2].map((id) => ({ id, sede_id: id, activa: true })));
-    environment.localCatalogPreview = true;
     const venues = service.getVenuesPublicos();
-    expect(venues.map((v) => v.id)).toEqual(['1']);
+    expect(venues.map((v) => v.id)).toEqual(['1', '2']);
     expect(venues[0].verificada).toBe(false);
-    environment.localCatalogPreview = false;
-    expect(service.getVenuesPublicos()).toEqual([]);
   });
 
   it('acepta un catálogo vacío confirmado sin consultar todas las canchas ni una fuente alternativa', async () => {
@@ -66,7 +63,7 @@ describe('DatabaseService catalog lifecycle', () => {
     expect(service.catalogError()).toBe(false);
   });
 
-  it('no publica sedes borrador de la colección administrativa ni confía en un booleano obsoleto', () => {
+  it('publica todas las sedes activas independientemente de su verificación y excluye inactivas', () => {
     vi.spyOn(loader, 'cargarDatosIniciales').mockResolvedValue(undefined);
     TestBed.configureTestingModule({ providers: [{ provide: HttpClient, useValue: {} }] });
     const service = TestBed.inject(DatabaseService);
@@ -74,11 +71,11 @@ describe('DatabaseService catalog lifecycle', () => {
       { id: 1, activo: true, estadoVerificacion: 'VERIFICADA' },
       { id: 2, activo: true, estado_verificacion: 'VERIFICADA' },
       { id: 3, activo: true, estadoVerificacion: 'BORRADOR', verificada: true },
-      { id: 4, activo: true, verificada: true },
+      { id: 4, activo: true, verificada: false },
       { id: 5, activo: false, estadoVerificacion: 'VERIFICADA' },
     ]);
     service.canchas.set([1, 2, 3, 4, 5].map((id) => ({ id, sede_id: id, activa: true })));
-    expect(service.getVenuesPublicos().map((venue) => venue.id)).toEqual(['1', '2']);
+    expect(service.getVenuesPublicos().map((venue) => venue.id)).toEqual(['1', '2', '3', '4']);
     expect(service.sedes()).toHaveLength(5);
   });
 

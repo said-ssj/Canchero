@@ -60,10 +60,7 @@ public class VenueService extends JdbcSupport {
     }
 
     private String publicVerificationFilter() {
-        if (!hasVerificationColumn) return " ";
-        return localCatalogPreview
-                ? " and s.estado_verificacion in ('VERIFICADA', 'BORRADOR') "
-                : " and s.estado_verificacion = 'VERIFICADA' ";
+        return " ";
     }
 
     public VenueService(JdbcTemplate jdbc) {
