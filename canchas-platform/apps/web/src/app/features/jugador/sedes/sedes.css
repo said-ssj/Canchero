@@ -443,9 +443,13 @@ body.dark-theme .badge.success {
 }
 
 :root.dark-theme .venue-badges-row .badge,
-body.dark-theme .venue-badges-row .badge {
+body.dark-theme .venue-badges-row .badge,
+[data-theme='dark'] .venue-badges-row .badge,
+:host-context(.dark-theme) .venue-badges-row .badge,
+:host-context([data-theme='dark']) .venue-badges-row .badge {
   background: #27272a !important;
   color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
 .venue-description {

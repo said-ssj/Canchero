@@ -61,11 +61,20 @@
   text-transform: uppercase;
 }
 
-.sidebar-nav-heading mat-icon {
+.mat-admin-shell .sidebar-nav-heading mat-icon {
   width: 18px;
   height: 18px;
   font-size: 18px;
   opacity: 0.75;
+}
+
+.mat-admin-shell .sidebar-nav-item:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f1f5f9 !important;
+}
+
+.mat-admin-shell .sidebar-nav-heading:hover {
+  color: #cbd5e1 !important;
 }
 
 .sidebar-nav-heading:focus-visible {
