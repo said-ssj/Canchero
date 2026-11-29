@@ -51,7 +51,8 @@
   border-radius: 50% !important;
 }
 
-.mat-admin-shell button:not(.mat-mdc-icon-button):not(.profile-avatar-btn):not(.btn-bell):not(.btn-theme-toggle),
+.mat-admin-shell
+  button:not(.mat-mdc-icon-button):not(.profile-avatar-btn):not(.btn-bell):not(.btn-theme-toggle),
 .mat-admin-shell a[class*='btn'],
 .mat-admin-shell .btn,
 .mat-admin-shell .mat-mdc-button,
@@ -379,19 +380,19 @@ body.dark-theme .mat-admin-shell #view-qr .bg-surface-light {
 
 .mat-admin-shell #view-qr,
 .mat-admin-shell #view-configuracion {
-  color: #1f2937;
+  color: var(--color-ink-900, #1f2937);
 }
 
 .mat-admin-shell #view-qr .bg-turf-green,
 .mat-admin-shell #view-qr .text-turf-green,
 .mat-admin-shell #view-qr .focus\:ring-turf-green,
 .mat-admin-shell #view-qr .accent-turf-green {
-  color: var(--qr-accent, #27802D) !important;
-  accent-color: var(--qr-accent, #27802D) !important;
+  color: var(--qr-accent, #27802d) !important;
+  accent-color: var(--qr-accent, #27802d) !important;
 }
 
 .mat-admin-shell #view-qr .bg-turf-green {
-  background-color: var(--qr-accent, #27802D) !important;
+  background-color: var(--qr-accent, #27802d) !important;
   color: #ffffff !important;
 }
 
@@ -408,7 +409,7 @@ body.dark-theme .mat-admin-shell #view-qr .bg-surface-light {
 }
 
 .mat-admin-shell #view-qr #preview-action-btn {
-  background-color: var(--qr-accent, #27802D) !important;
+  background-color: var(--qr-accent, #27802d) !important;
   border-radius: 4px !important;
 }
 
