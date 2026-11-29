@@ -1832,19 +1832,7 @@ export class DatabaseService {
   getVenuesPublicos(): Venue[] {
     const result: Venue[] = [];
     const seenVenueIds = new Set<string>();
-    const preview =
-      environment.localCatalogPreview &&
-      typeof location !== 'undefined' &&
-      ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-    for (const sede of this.sedes().filter(
-      (s) =>
-        s.activo &&
-        (String(s.estadoVerificacion ?? s.estado_verificacion ?? '').toUpperCase() ===
-          'VERIFICADA' ||
-          (preview &&
-            String(s.estadoVerificacion ?? s.estado_verificacion ?? '').toUpperCase() ===
-              'BORRADOR')),
-    )) {
+    for (const sede of this.sedes().filter((s) => s.activo)) {
       const venue = this.mapSede(sede, true);
       if (venue && !seenVenueIds.has(venue.id)) {
         seenVenueIds.add(venue.id);
