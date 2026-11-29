@@ -86,6 +86,7 @@ describe('Admin authentication guard', () => {
           useValue: {
             validateSession: () => validation,
             isOwner: () => validated,
+            isSuperAdmin: () => false,
             currentUser: () => null,
           },
         },
@@ -105,6 +106,7 @@ describe('Admin authentication guard', () => {
           useValue: {
             validateSession: async () => false,
             isOwner: () => false,
+            isSuperAdmin: () => false,
             currentUser: () => null,
           },
         },
@@ -123,7 +125,27 @@ describe('Admin authentication guard', () => {
           useValue: {
             validateSession: async () => true,
             isOwner: () => false,
+            isSuperAdmin: () => false,
             currentUser: () => ({ rol: 'cliente' }),
+          },
+        },
+      ],
+    });
+    const result = await TestBed.runInInjectionContext(() => authGuard({} as any, {} as any));
+    expect(TestBed.inject(Router).serializeUrl(result as any)).toBe('/');
+  });
+
+  it('keeps superadmins out of the owner panel', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            validateSession: async () => true,
+            isOwner: () => true,
+            isSuperAdmin: () => true,
+            currentUser: () => ({ rol: 'superadmin' }),
           },
         },
       ],

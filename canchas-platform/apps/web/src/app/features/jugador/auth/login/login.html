@@ -164,26 +164,36 @@
         </div>
 
         <div class="google-login">
-          <button
-            type="button"
-            class="btn-google-signin"
-            [disabled]="!googleEnabled || googlePending() || submitting()"
-            [attr.aria-busy]="googlePending() ? 'true' : null"
-            [attr.aria-describedby]="googleEnabled ? null : 'google-login-status'"
-            (click)="startGoogle()"
-          >
-            <img
-              src="images/google-icon-logo.svg"
-              class="google-signin-icon"
-              width="18"
-              height="18"
-              alt=""
-              aria-hidden="true"
-            />
-            <span class="google-signin-label">{{
-              googlePending() ? 'Conectando con Google…' : 'Continuar con Google'
-            }}</span>
-          </button>
+          <div
+            #googleButton
+            class="google-gis"
+            [hidden]="!googleButtonReady() || googlePending()"
+          ></div>
+          @if (googleButtonReady() && googlePending()) {
+            <p role="status">Conectando con Google…</p>
+          }
+          @if (!googleButtonReady()) {
+            <button
+              type="button"
+              class="btn-google-signin"
+              [attr.aria-busy]="googlePending() ? 'true' : null"
+              [disabled]="!googleEnabled || googlePending() || submitting()"
+              [attr.aria-describedby]="googleEnabled ? null : 'google-login-status'"
+              (click)="startGoogle()"
+            >
+              <img
+                class="google-signin-icon"
+                src="images/google-icon-logo.svg"
+                width="18"
+                height="18"
+                alt=""
+                aria-hidden="true"
+              />
+              <span class="google-signin-label">{{
+                googlePending() ? 'Conectando con Google…' : 'Continuar con Google'
+              }}</span>
+            </button>
+          }
           @if (!googleEnabled) {
             <p id="google-login-status" class="google-login-status">
               El acceso con Google está pendiente de activación.

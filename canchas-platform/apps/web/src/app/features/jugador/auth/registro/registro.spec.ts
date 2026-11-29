@@ -33,6 +33,10 @@ describe('Registro y verificación de dueños', () => {
       component.passwordConfirm.set('PruebaLocal123!');
       component.terminos.set(true);
       component.onSubmit();
+      expect(auth.register).not.toHaveBeenCalled();
+      expect(component.feedbackVisible()).toBe(true);
+      component.privacidadLeida.set(true);
+      component.onSubmit();
       expect(auth.register).toHaveBeenCalledOnce();
       expect(navigate).toHaveBeenCalledWith(['/perfil'], {
         queryParams: {

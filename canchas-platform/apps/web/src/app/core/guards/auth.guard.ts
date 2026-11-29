@@ -24,7 +24,7 @@ export const authGuard: CanActivateFn = async () => {
     return router.createUrlTree(['/login']);
   }
 
-  if (authService.isOwner()) {
+  if (authService.isOwner() && !authService.isSuperAdmin()) {
     return true;
   }
 

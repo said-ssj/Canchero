@@ -23,6 +23,31 @@ export const SUPPORT_CONFIG = {
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
+    id: 'reservar',
+    category: 'reservas',
+    categoryLabel: 'Reservas de Canchas',
+    question: '¿Cómo reservo una cancha deportiva en Canchero?',
+    answer:
+      'Para reservar una cancha, ve a la sección "Sedes", selecciona el complejo deportivo de tu preferencia, elige la cancha (Fútbol 5, 7, 11, etc.), fecha y horario disponible. Haz clic en "Continuar al pago" para completar tu reserva en línea mediante pasarela segura o pago parcial según la sede. La reserva y el pase digital se habilitan en tu Itinerario después de verificar la aprobación del pago.',
+    keywords: ['reservar', 'cancha', 'horario', 'alquilar', 'partido', 'cómo reservar', 'sedes'],
+  },
+  {
+    id: 'cancelar',
+    category: 'reservas',
+    categoryLabel: 'Reservas de Canchas',
+    question: '¿Cómo puedo cancelar o reprogramar mi partido?',
+    answer:
+      'Revisa la reserva en "Mis reservas" (Itinerario) y consulta las condiciones específicas de la sede antes de solicitar un cambio o cancelación. Los plazos y alternativas pueden variar por sede y tipo de pago; cancelar no confirma una devolución automática. Si la sede no puede prestar el servicio, contacta a la sede y a Canchero para registrar el caso.',
+    keywords: [
+      'cancelar',
+      'reprogramar',
+      'devolución',
+      'anular',
+      'cambiar hora',
+      'cambio de fecha',
+    ],
+  },
+  {
     id: 'pagos',
     category: 'pagos',
     categoryLabel: 'Pagos y seguridad',

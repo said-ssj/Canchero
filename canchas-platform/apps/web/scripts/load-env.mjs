@@ -61,6 +61,15 @@ const apiUrl = value(
   fileValues.API_URL,
   fileValues.VITE_API_URL,
 );
+const business = {
+  name: value(process.env.BUSINESS_LEGAL_NAME, fileValues.BUSINESS_LEGAL_NAME) || '',
+  taxId: value(process.env.BUSINESS_TAX_ID, fileValues.BUSINESS_TAX_ID) || '',
+  email: value(process.env.BUSINESS_EMAIL, fileValues.BUSINESS_EMAIL) || '',
+  phone: value(process.env.BUSINESS_PHONE, fileValues.BUSINESS_PHONE) || '',
+  address: value(process.env.BUSINESS_ADDRESS, fileValues.BUSINESS_ADDRESS) || '',
+  privacyEmail: value(process.env.PRIVACY_CONTACT_EMAIL, fileValues.PRIVACY_CONTACT_EMAIL) || '',
+  complaintsBookUrl: value(process.env.COMPLAINTS_BOOK_URL, fileValues.COMPLAINTS_BOOK_URL) || '',
+};
 const cloudBuild = process.env.VERCEL === '1' || process.env.RENDER === 'true';
 
 if (!supabaseUrl || !anonKey) {
@@ -176,6 +185,8 @@ const generated = {
   appEnvironment: value(process.env.APP_ENVIRONMENT, fileValues.APP_ENVIRONMENT) || (cloudBuild ? 'production' : 'development'),
   appRelease: value(process.env.APP_RELEASE, process.env.VERCEL_GIT_COMMIT_SHA, fileValues.APP_RELEASE) || '',
   googleAuthEnabled: value(process.env.GOOGLE_AUTH_ENABLED, fileValues.GOOGLE_AUTH_ENABLED) === 'true',
+  // ID de cliente OAuth web (público): activa el botón de Google Identity Services.
+  googleClientId: value(process.env.GOOGLE_CLIENT_ID, fileValues.GOOGLE_CLIENT_ID) || '',
   url: supabaseUrl.replace(/\/+$/, ''),
   anonKey,
   googleMapsApiKey: googleMapsApiKey || undefined,
@@ -188,6 +199,7 @@ const generated = {
     facebook: socialFacebook,
     tiktok: socialTiktok,
   },
+  business,
 };
 
 writeFileSync(

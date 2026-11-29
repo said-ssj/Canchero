@@ -237,6 +237,60 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'superadmin',
+    loadComponent: () =>
+      import('./features/superadmin/layout/superadmin-layout').then((m) => m.SuperadminLayout),
+    canActivate: [superadminGuard],
+    canActivateChild: [superadminGuard],
+    children: [
+      {
+        path: 'verificaciones',
+        canActivate: [superadminGuard],
+        loadComponent: () =>
+          import('./features/admin/verificaciones/admin-verificaciones').then(
+            (m) => m.AdminVerificaciones,
+          ),
+      },
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      {
+        path: 'dashboard',
+        loadComponent: () =>
+          import('./features/superadmin/dashboard/superadmin-dashboard').then(
+            (m) => m.SuperadminDashboard,
+          ),
+      },
+      {
+        path: 'sedes',
+        loadComponent: () => import('./features/admin/sedes/admin-sedes').then((m) => m.AdminSedes),
+      },
+      {
+        path: 'canchas',
+        loadComponent: () =>
+          import('./features/admin/canchas/admin-canchas').then((m) => m.AdminCanchas),
+      },
+      {
+        path: 'moderacion',
+        loadComponent: () =>
+          import('./features/admin/moderacion/moderacion').then((m) => m.Moderacion),
+      },
+      {
+        path: 'usuarios',
+        loadComponent: () =>
+          import('./features/admin/usuarios/admin-usuarios').then((m) => m.AdminUsuarios),
+      },
+      {
+        path: 'pagos',
+        loadComponent: () =>
+          import('./features/superadmin/finance/platform-finance').then((m) => m.PlatformFinance),
+      },
+      {
+        path: 'auditoria',
+        loadComponent: () =>
+          import('./features/superadmin/audit/platform-audit').then((m) => m.PlatformAudit),
+      },
+    ],
+  },
+  {
     path: 'admin',
     loadComponent: () => import('./features/admin/layout/admin-layout').then((m) => m.AdminLayout),
     canActivate: [authGuard, profileCompletionGuard],
@@ -250,23 +304,9 @@ export const routes: Routes = [
           import('./features/admin/dashboard/global-dashboard').then((m) => m.GlobalDashboard),
       },
       {
-        path: 'dashboard',
-        canActivate: [superadminGuard],
-        loadComponent: () =>
-          import('./features/admin/dashboard/global-dashboard').then((m) => m.GlobalDashboard),
-      },
-      {
         path: 'moderacion',
         loadComponent: () =>
           import('./features/admin/moderacion/moderacion').then((m) => m.Moderacion),
-      },
-      {
-        path: 'verificaciones',
-        canActivate: [superadminGuard],
-        loadComponent: () =>
-          import('./features/admin/verificaciones/admin-verificaciones').then(
-            (m) => m.AdminVerificaciones,
-          ),
       },
       {
         path: 'accesos',

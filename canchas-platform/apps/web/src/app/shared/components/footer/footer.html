@@ -114,6 +114,12 @@
         } @else {
           <p class="footer-social-pending">Redes oficiales próximamente</p>
         }
+        @if (business().name) {
+          <p><strong>Proveedor:</strong> {{ business().name }}</p>
+        }
+        @if (business().taxId) {
+          <p><strong>RUC:</strong> {{ business().taxId }}</p>
+        }
       </div>
     </div>
 

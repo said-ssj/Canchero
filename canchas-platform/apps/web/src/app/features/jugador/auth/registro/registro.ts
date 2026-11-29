@@ -52,6 +52,7 @@ export class Registro {
   protected readonly password = signal('');
   protected readonly passwordConfirm = signal('');
   protected readonly terminos = signal(false);
+  protected readonly privacidadLeida = signal(false);
 
   protected readonly showPass = signal(false);
   protected readonly showPassConfirm = signal(false);
@@ -95,8 +96,10 @@ export class Registro {
       return;
     }
 
-    if (!this.terminos()) {
-      this.feedbackText.set('Debes aceptar los Términos y Condiciones.');
+    if (!this.terminos() || !this.privacidadLeida()) {
+      this.feedbackText.set(
+        'Debes aceptar los Términos y confirmar que leíste la Política de Privacidad.',
+      );
       this.feedbackVisible.set(true);
       return;
     }
@@ -126,6 +129,8 @@ export class Registro {
         rol: userRole,
         password: pass,
         sedeSolicitada: this.sede(),
+        termsAccepted: this.terminos(),
+        privacyNoticeAcknowledged: this.privacidadLeida(),
       })
       .subscribe((user) => {
         if (!user) {

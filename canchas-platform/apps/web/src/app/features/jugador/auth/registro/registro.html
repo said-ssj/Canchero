@@ -219,6 +219,9 @@
             >He leído y acepto los Términos y Condiciones y he sido informado de la Política de
             Privacidad.</mat-checkbox
           >
+          <mat-checkbox name="privacidad" [(ngModel)]="privacidadLeida"
+            >He leído la Política de Privacidad.</mat-checkbox
+          >
           <button mat-flat-button type="submit" class="btn-login-primary" [disabled]="submitting()">
             {{ submitting() ? 'Creando tu cuenta…' : 'Crear mi cuenta'
             }}<mat-icon aria-hidden="true">arrow_forward</mat-icon>

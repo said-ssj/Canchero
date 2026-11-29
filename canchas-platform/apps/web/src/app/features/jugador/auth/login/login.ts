@@ -1,5 +1,13 @@
 import { ThemeToggle } from '@shared/components/theme-toggle/theme-toggle';
-import { Component, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterNextRender,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,7 +18,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AuthService } from '@core/auth/auth.service';
 import { googleOAuthClient } from '@core/supabase/client';
+import { createNonce, loadGoogleIdentity } from '@core/auth/google-identity';
 import { environment } from '@env/environment';
+import { ThemeService } from '@core/theme/theme.service';
 
 @Component({
   imports: [
@@ -32,6 +42,7 @@ export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly theme = inject(ThemeService);
 
   protected get backUrl(): string {
     const target = this.route.snapshot.queryParamMap.get('returnUrl');
@@ -47,30 +58,97 @@ export class Login {
   protected readonly errorMessage = this.auth.loginError;
   protected readonly googleEnabled = environment.googleAuthEnabled;
   protected readonly googlePending = signal(false);
+  /** Con GOOGLE_CLIENT_ID se usa el botón oficial de Google; sin él, la redirección por Supabase. */
+  protected readonly googleButtonReady = signal(false);
+  private readonly googleButton = viewChild<ElementRef<HTMLElement>>('googleButton');
+  private readonly renderGoogleButton = signal<((dark: boolean) => void) | null>(null);
+
+  constructor() {
+    afterNextRender(() => void this.mountGoogleButton());
+    // El iframe de Google no acepta CSS: se vuelve a pintar con el tema de Google que toque.
+    effect(() => this.renderGoogleButton()?.(this.theme.isDark()));
+  }
+
+  private async mountGoogleButton(): Promise<void> {
+    const host = this.googleButton()?.nativeElement;
+    if (!this.googleEnabled || !environment.googleClientId || !host) return;
+    try {
+      const [gis, nonce] = await Promise.all([loadGoogleIdentity(), createNonce()]);
+      gis.initialize({
+        client_id: environment.googleClientId,
+        ux_mode: 'popup',
+        use_fedcm_for_button: true,
+        nonce: nonce.hashed,
+        callback: ({ credential }) => void this.finishGoogle(credential, nonce.raw),
+      });
+      const width = Math.min(Math.max(host.parentElement?.clientWidth || 320, 200), 400);
+      this.renderGoogleButton.set((dark) => {
+        host.replaceChildren();
+        gis.renderButton(host, {
+          type: 'standard',
+          theme: dark ? 'filled_black' : 'outline',
+          size: 'large',
+          shape: 'rectangular',
+          text: 'continue_with',
+          locale: 'es',
+          width,
+        });
+      });
+      this.googleButtonReady.set(true);
+    } catch {
+      // Sin Google Identity Services queda el botón propio con redirección.
+    }
+  }
+
+  private async finishGoogle(credential: string, nonce: string): Promise<void> {
+    if (this.googlePending() || this.submitting()) return;
+    this.googlePending.set(true);
+    this.showError.set(false);
+    try {
+      this.saveGooglePending();
+      const { error } = await googleOAuthClient().auth.signInWithIdToken({
+        provider: 'google',
+        token: credential,
+        nonce,
+      });
+      if (error) throw error;
+      await this.router.navigate(['/auth/google/callback'], { replaceUrl: true });
+    } catch {
+      this.failGoogle();
+    }
+  }
 
   protected async startGoogle(): Promise<void> {
     if (!this.googleEnabled || this.googlePending() || this.submitting()) return;
     this.googlePending.set(true);
     this.showError.set(false);
     try {
-      sessionStorage.setItem(
-        'canchero-google-pending',
-        JSON.stringify({
-          remember: this.remember(),
-          returnUrl: this.route.snapshot.queryParamMap.get('returnUrl'),
-        }),
-      );
+      this.saveGooglePending();
       const { error } = await googleOAuthClient().auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: new URL('/auth/google/callback', location.origin).href },
       });
       if (error) throw error;
     } catch {
-      sessionStorage.removeItem('canchero-google-pending');
-      this.errorMessage.set('No se pudo iniciar el acceso con Google. Inténtalo de nuevo.');
-      this.showError.set(true);
-      this.googlePending.set(false);
+      this.failGoogle();
     }
+  }
+
+  private saveGooglePending(): void {
+    sessionStorage.setItem(
+      'canchero-google-pending',
+      JSON.stringify({
+        remember: this.remember(),
+        returnUrl: this.route.snapshot.queryParamMap.get('returnUrl'),
+      }),
+    );
+  }
+
+  private failGoogle(): void {
+    sessionStorage.removeItem('canchero-google-pending');
+    this.errorMessage.set('No se pudo iniciar el acceso con Google. Inténtalo de nuevo.');
+    this.showError.set(true);
+    this.googlePending.set(false);
   }
 
   protected onSubmit(): void {
@@ -85,6 +163,10 @@ export class Login {
       }
       this.showError.set(false);
       this.submitting.set(false);
+      if (user.rol === 'superadmin') {
+        void this.router.navigateByUrl('/superadmin/dashboard', { replaceUrl: true });
+        return;
+      }
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
       const regreso =
         returnUrl && /^\/(?![/\\])/.test(returnUrl) && !returnUrl.includes('\\')

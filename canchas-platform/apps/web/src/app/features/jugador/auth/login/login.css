@@ -555,3 +555,14 @@
   border-radius: 4px;
   color: var(--login-text);
 }
+
+/* Botón oficial de Google Identity Services, centrado como el resto de acciones. */
+.google-gis:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+/* Con color-scheme: dark el navegador pinta el iframe de Google con fondo blanco opaco. */
+.google-gis ::ng-deep iframe {
+  color-scheme: light;
+}

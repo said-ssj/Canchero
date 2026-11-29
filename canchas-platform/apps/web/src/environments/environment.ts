@@ -15,6 +15,7 @@ export const environment = {
   supabaseUrl: supabaseConfiguration.url,
   supabaseAnonKey: supabaseConfiguration.anonKey,
   googleAuthEnabled: supabaseConfiguration.googleAuthEnabled,
+  googleClientId: ((supabaseConfiguration as any).googleClientId as string) || '',
   googleMapsApiKey: (supabaseConfiguration as any).googleMapsApiKey || '',
   apiUrl: (supabaseConfiguration as any).apiUrl || 'http://localhost:8080/api',
   contact: {
@@ -25,5 +26,6 @@ export const environment = {
     facebook: (publicContact['facebook'] || '').trim(),
     tiktok: (publicContact['tiktok'] || '').trim(),
   },
+  business: supabaseConfiguration.business,
   isDemoMode: false,
 };

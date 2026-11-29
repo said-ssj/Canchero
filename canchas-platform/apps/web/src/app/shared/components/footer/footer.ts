@@ -71,4 +71,5 @@ export class Footer {
     }
     return list;
   });
+  protected readonly business = signal(environment.business);
 }

@@ -1,13 +1,16 @@
 import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
+import { environment } from '@env/environment';
 
 @Component({
   selector: 'app-privacidad',
-  imports: [RouterLink, MatButtonModule, MatIconModule],
+  imports: [RouterLink, MatIconModule],
   styleUrl: './legal.css',
   templateUrl: './privacidad.html',
 })
-export class PrivacyPage {}
+export class PrivacyPage {
+  protected readonly business = environment.business;
+}
+
 export { PrivacyPage as Privacidad };

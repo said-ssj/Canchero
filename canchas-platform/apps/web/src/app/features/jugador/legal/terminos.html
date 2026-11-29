@@ -72,6 +72,32 @@
         operador, RUC cuando corresponda, domicilio y canal formal de atención. Estos datos deben
         completarse antes de publicar la versión definitiva.
       </p>
+      @if (
+        business.name ||
+        business.taxId ||
+        business.email ||
+        business.privacyEmail ||
+        business.address
+      ) {
+        <dl>
+          @if (business.name) {
+            <dt>Responsable</dt>
+            <dd>{{ business.name }}</dd>
+          }
+          @if (business.taxId) {
+            <dt>RUC</dt>
+            <dd>{{ business.taxId }}</dd>
+          }
+          @if (business.address) {
+            <dt>Domicilio</dt>
+            <dd>{{ business.address }}</dd>
+          }
+          @if (business.privacyEmail || business.email) {
+            <dt>Contacto</dt>
+            <dd>{{ business.privacyEmail || business.email }}</dd>
+          }
+        </dl>
+      }
     </section>
     <section class="legal-section" id="terminos-cuenta">
       <h2>2. Tu cuenta y la participación de menores</h2>

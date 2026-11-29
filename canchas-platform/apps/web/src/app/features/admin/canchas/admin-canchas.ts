@@ -726,23 +726,22 @@ export class AdminCanchas {
     const files = Array.from(input.files);
     this.subiendoFoto.set(true);
     const uploadedUrls: string[] = [];
+    let fallidas = 0;
 
     for (const file of files) {
       try {
-        const publicUrl = await this.db.uploadPublicImage(file, 'canchas');
-        uploadedUrls.push(publicUrl);
+        uploadedUrls.push(await this.db.uploadPublicImage(file, 'canchas'));
       } catch {
-        // Fallback resiliente offline
-        const dataUrl = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = (e) => resolve(e.target?.result as string);
-          reader.readAsDataURL(file);
-        });
-        uploadedUrls.push(dataUrl);
+        // Sin respaldo en base64: llenaba la BD y volvía lentas las consultas de canchas.
+        fallidas++;
       }
     }
 
     this.subiendoFoto.set(false);
+    input.value = '';
+    if (fallidas > 0) {
+      this.mostrarToast(`Fotos no subidas: ${fallidas}. Usa JPG, PNG o WebP de hasta 5 MB.`);
+    }
 
     if (uploadedUrls.length > 0) {
       if (!this.nuevaCanchaFoto()) {
@@ -1110,8 +1109,9 @@ export class AdminCanchas {
       return;
     }
 
+    let updated: any;
     try {
-      await this.db.reprogramarReserva(target.reservaId, fecha, horario);
+      updated = await this.db.reprogramarReserva(target.reservaId, fecha, horario);
     } catch (error) {
       this.mostrarToast(
         (error as any)?.error?.message ||
@@ -1121,7 +1121,18 @@ export class AdminCanchas {
       return;
     }
     this.mostrarToast(
-      `Reserva ${target.codigoPase} reprogramada con éxito al ${fecha} (${horario}) sin alterar pagos.`,
+      'Reserva ' +
+        target.codigoPase +
+        ' reprogramada al ' +
+        fecha +
+        ' (' +
+        horario +
+        ').' +
+        (updated.saldo > 0
+          ? ' Nuevo saldo: S/ ' + Number(updated.saldo).toFixed(2)
+          : updated.devolucion_pendiente > 0
+            ? ' Devolución pendiente: S/ ' + Number(updated.devolucion_pendiente).toFixed(2)
+            : ' Pagos y saldo recalculados.'),
     );
     this.reservaEnReprogramacion.set(null);
   }

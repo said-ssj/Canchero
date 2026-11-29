@@ -81,6 +81,12 @@ export class Navbar {
     if (!u) return false;
     return this.auth.isOwner();
   });
+  protected readonly adminDestination = computed(() =>
+    this.auth.isSuperAdmin() ? '/superadmin/dashboard' : '/admin',
+  );
+  protected readonly adminNavigationLabel = computed(() =>
+    this.auth.isSuperAdmin() ? 'Consola de plataforma' : 'Administración',
+  );
 
   protected readonly menuItems = computed<UserMenuItem[]>(() => {
     const items: UserMenuItem[] = [
@@ -92,9 +98,9 @@ export class Navbar {
     ];
     if (this.isOwner()) {
       items.push({
-        label: 'Panel de administración',
+        label: this.adminNavigationLabel(),
         icon: 'admin_panel_settings',
-        route: '/admin',
+        route: this.adminDestination(),
       });
     } else if (this.user()?.verificacionDuenoRequerida) {
       items.push({
