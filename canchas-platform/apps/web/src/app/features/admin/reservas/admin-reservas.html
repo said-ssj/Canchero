@@ -14,20 +14,44 @@
     </p>
   </div>
   <div class="actions">
-    <button
-      mat-stroked-button
-      [disableRipple]="true"
-      [disabled]="loading() || !!error() || !filteredRows().length"
-      (click)="exportCsv()"
-    >
-      <span
-        class="material-symbols-outlined icon"
-        aria-hidden="true"
-        style="font-size: 18px; margin-right: 6px"
-        >download</span
+    <div class="csv-export-group">
+      <button
+        mat-stroked-button
+        [disableRipple]="true"
+        class="csv-export-main"
+        [disabled]="loading() || !!error() || !filteredRows().length"
+        (click)="exportCsv()"
       >
-      <span>Exportar CSV</span>
-    </button>
+        <span
+          class="material-symbols-outlined icon"
+          aria-hidden="true"
+          style="font-size: 18px; margin-right: 6px"
+          >download</span
+        >
+        <span>Exportar CSV</span>
+      </button>
+      <button
+        mat-stroked-button
+        [disableRipple]="true"
+        class="csv-export-caret"
+        [disabled]="loading() || !!error() || !filteredRows().length"
+        [matMenuTriggerFor]="reservasCsvMenu"
+        aria-label="Opciones de formato CSV"
+        matTooltip="Formato de archivo CSV"
+      >
+        <span class="material-symbols-outlined icon" aria-hidden="true">expand_more</span>
+      </button>
+      <mat-menu #reservasCsvMenu="matMenu" xPosition="before">
+        <button mat-menu-item type="button" (click)="exportCsv('comma')">
+          <span class="material-symbols-outlined" aria-hidden="true">table_view</span>
+          <span>CSV estándar (coma ,) — Excel Perú / Google Sheets</span>
+        </button>
+        <button mat-menu-item type="button" (click)="exportCsv('semicolon')">
+          <span class="material-symbols-outlined" aria-hidden="true">grid_on</span>
+          <span>CSV punto y coma (;) — Excel regional</span>
+        </button>
+      </mat-menu>
+    </div>
     <button
       mat-flat-button
       [disableRipple]="true"
@@ -69,7 +93,7 @@
       mat-icon-button
       [disableRipple]="true"
       aria-label="Actualizar reservas"
-      title="Actualizar reservas"
+      matTooltip="Actualizar reservas"
       [disabled]="loading()"
       (click)="reload()"
       class="reload-reservas-btn"
@@ -205,7 +229,7 @@
                 color="primary"
                 [disableRipple]="true"
                 (click)="openCollectBalance(row)"
-                title="Cobrar saldo antes de jugar"
+                matTooltip="Cobrar saldo antes de jugar"
               >
                 Cobrar saldo
               </button>
@@ -217,7 +241,7 @@
                 class="btn-checkin"
                 [disableRipple]="true"
                 (click)="confirmCheckIn(row)"
-                title="Registrar llegada del equipo"
+                matTooltip="Registrar llegada del equipo"
               >
                 Check-in
               </button>

@@ -1,0 +1,41 @@
+@if (pwa.showBanner()) {
+  <aside class="pwa-install-banner" role="region" aria-label="Instalar aplicación Canchero">
+    <div class="container pwa-banner-inner">
+      <div class="pwa-banner-brand">
+        <img
+          src="/icons/icon-192.png"
+          alt="Canchero"
+          width="36"
+          height="36"
+          class="pwa-banner-icon"
+        />
+        <div class="pwa-banner-copy">
+          <strong>Instala Canchero en tu dispositivo</strong>
+          @if (pwa.canPromptInstall()) {
+            <span>Acceso rápido a tus reservas, pase QR y disponibilidad de canchas.</span>
+          } @else {
+            <span>Toca Compartir y luego «Agregar a pantalla de inicio».</span>
+          }
+        </div>
+      </div>
+
+      <div class="pwa-banner-actions">
+        @if (pwa.canPromptInstall()) {
+          <button mat-flat-button type="button" class="pwa-install-btn" (click)="onInstall()">
+            <mat-icon aria-hidden="true">download</mat-icon>
+            Instalar app
+          </button>
+        }
+        <button
+          mat-icon-button
+          type="button"
+          class="pwa-close-btn"
+          aria-label="Cerrar aviso de instalación"
+          (click)="onDismiss()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+    </div>
+  </aside>
+}

@@ -1,7 +1,11 @@
 @if (!isLoginPage()) {
+  <app-pwa-install-banner />
   <app-navbar></app-navbar>
 }
 <router-outlet />
 @if (!isLoginPage() && !isProfileRoute()) {
   <app-footer></app-footer>
+}
+@if (!isLoginPage() && !isMessagesRoute()) {
+  <app-floating-whatsapp />
 }

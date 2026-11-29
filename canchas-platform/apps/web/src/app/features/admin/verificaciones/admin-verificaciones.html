@@ -1,0 +1,411 @@
+<section class="admin-verif-page">
+  <header class="page-head">
+    <div>
+      <h1>Verificación anti-fraude de dueños</h1>
+      <p>
+        Cola de revisión por las 5 capas, visor seguro auditado, historial de decisiones y
+        protección de pagos.
+      </p>
+    </div>
+    <button mat-stroked-button type="button" (click)="refreshAll()" [disabled]="loading()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Actualizar
+    </button>
+  </header>
+
+  @if (loading()) {
+    <div class="loading-box" aria-busy="true">
+      <mat-spinner diameter="36"></mat-spinner>
+      <span>Cargando cola de revisión…</span>
+    </div>
+  } @else {
+    <mat-tab-group>
+      <!-- PESTAÑA 1: COLA DE VERIFICACIONES -->
+      <mat-tab label="Cola de verificaciones ({{ queue().length }})">
+        <div class="split-layout">
+          <aside class="queue-col">
+            <mat-form-field appearance="outline" class="w-full">
+              <mat-label>Filtrar por estado</mat-label>
+              <mat-select [(ngModel)]="statusFilter" (selectionChange)="onFilterChange()">
+                <mat-option value="ALL">Todas</mat-option>
+                <mat-option value="EN_REVISION">En revisión</mat-option>
+                <mat-option value="SUSPENDIDA">Suspendidas / Disputa</mat-option>
+                <mat-option value="VERIFICADA">Verificadas</mat-option>
+                <mat-option value="RECHAZADA">Rechazadas</mat-option>
+                <mat-option value="BORRADOR">Borradores</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            @for (item of queue(); track item.id) {
+              <button
+                type="button"
+                class="queue-item"
+                [class.is-active]="selectedDetail()?.application?.id === item.id"
+                (click)="selectApplication(item.id)"
+              >
+                <div class="queue-item-top">
+                  <strong>{{ item.nombreSede || item.nombresCompletos || 'Sin nombre' }}</strong>
+                  <span class="pill">{{ item.status }}</span>
+                </div>
+                <span class="queue-sub">
+                  DNI {{ item.dni || '—' }} · Código {{ item.codigoFotoUnico }}
+                </span>
+                @if (item.enDisputaDireccion) {
+                  <span class="dispute-flag">Disputa de dirección</span>
+                }
+              </button>
+            } @empty {
+              <p class="empty-copy">No hay solicitudes en este filtro.</p>
+            }
+          </aside>
+
+          <main class="detail-col">
+            @if (selectedDetail(); as detail) {
+              @let app = detail.application;
+              <mat-card appearance="outlined">
+                <mat-card-header>
+                  <mat-card-title>{{ app.nombreSede || 'Sede en borrador' }}</mat-card-title>
+                  <mat-card-subtitle>
+                    Titular: {{ app.nombresCompletos }} ({{ app.tipoTitular }}) · DNI: {{ app.dni }}
+                    @if (app.ruc) {
+                      · RUC: {{ app.ruc }} ({{ app.rucEstadoSunat || 'Verificar' }} /
+                      {{ app.rucCondicionSunat || '—' }})
+                    }
+                  </mat-card-subtitle>
+                </mat-card-header>
+                <mat-card-content class="detail-body">
+                  <div class="info-grid">
+                    <div>
+                      <strong>Dirección declarada:</strong>
+                      <span>{{ app.direccionDeclarada }} ({{ app.distritoDeclarado }})</span>
+                    </div>
+                    <div>
+                      <strong>Código de foto:</strong>
+                      <span>{{ app.codigoFotoUnico }}</span>
+                    </div>
+                    <div>
+                      <strong>Tolerancia GPS:</strong>
+                      <span>
+                        {{
+                          app.gpsDistanciaMetros !== null
+                            ? app.gpsDistanciaMetros +
+                              ' m (' +
+                              (app.gpsDentroTolerancia ? 'OK' : 'Fuera') +
+                              ')'
+                            : 'Sin GPS en foto'
+                        }}
+                      </span>
+                    </div>
+                    <div>
+                      <strong>Cuenta/Yape cobro:</strong>
+                      <span>
+                        {{ app.metodoCobro }} · {{ app.titularCobroNombre }} ({{
+                          app.titularCobroDocumento
+                        }}) — {{ app.titularCoincide ? 'Titular coincide' : 'NO COINCIDE' }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Visor seguro de documentos (Fase 2 auditado) -->
+                  <section class="section-block">
+                    <h3>Visor seguro de documentos (acceso auditado)</h3>
+                    <div class="doc-buttons">
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        [disabled]="!app.archivoDniFrente"
+                        (click)="openSecureDocument(app.archivoDniFrente, 'DNI Frente')"
+                      >
+                        DNI Frente
+                      </button>
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        [disabled]="!app.archivoDniReverso"
+                        (click)="openSecureDocument(app.archivoDniReverso, 'DNI Reverso')"
+                      >
+                        DNI Reverso
+                      </button>
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        [disabled]="!app.archivoSelfieDni"
+                        (click)="openSecureDocument(app.archivoSelfieDni, 'Selfie con DNI')"
+                      >
+                        Selfie DNI
+                      </button>
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        [disabled]="!app.archivoDocumentoLocal"
+                        (click)="
+                          openSecureDocument(app.archivoDocumentoLocal, 'Documento del local')
+                        "
+                      >
+                        Documento local ({{ app.tipoDocumentoLocal || '—' }})
+                      </button>
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        [disabled]="!app.archivoFotoConCodigo"
+                        (click)="
+                          openSecureDocument(
+                            app.archivoFotoConCodigo,
+                            'Foto código ' + app.codigoFotoUnico
+                          )
+                        "
+                      >
+                        Foto código {{ app.codigoFotoUnico }}
+                      </button>
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        [disabled]="!app.archivoFotoCanchaGps"
+                        (click)="openSecureDocument(app.archivoFotoCanchaGps, 'Foto GPS')"
+                      >
+                        Foto GPS
+                      </button>
+                    </div>
+
+                    @if (docPreview(); as preview) {
+                      <div class="secure-viewer-box">
+                        <div class="viewer-bar">
+                          <strong>{{ preview.label }}</strong>
+                          <small
+                            >Enlace temporal expira:
+                            {{ preview.expiresAt | date: 'shortTime' }}</small
+                          >
+                          <a
+                            mat-button
+                            [href]="preview.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            >Abrir en pestaña</a
+                          >
+                        </div>
+                        @if (preview.isImage) {
+                          <img [src]="preview.url" [alt]="preview.label" class="viewer-img" />
+                        }
+                      </div>
+                    }
+                  </section>
+
+                  <!-- Checklist por capa + Videollamada + Visita presencial -->
+                  <section class="section-block">
+                    <h3>Checklist anti-fraude por capa</h3>
+                    <div class="checklist-grid">
+                      <mat-checkbox [(ngModel)]="checklistCapa1"
+                        >Capa 1: DNI + selfie + RUC/RENIEC verificados</mat-checkbox
+                      >
+                      <mat-checkbox [(ngModel)]="checklistCapa2"
+                        >Capa 2: Licencia / SUNARP / contrato acreditado</mat-checkbox
+                      >
+                      <mat-checkbox [(ngModel)]="checklistCapa3"
+                        >Capa 3: Foto con código + Maps + recorrido verificados</mat-checkbox
+                      >
+                      <mat-checkbox [(ngModel)]="checklistCapa4"
+                        >Capa 4: Titular cuenta bancaria / Yape coincide</mat-checkbox
+                      >
+                      <mat-checkbox [(ngModel)]="checklistCapa5"
+                        >Capa 5: Declaración jurada y retenciones conformes</mat-checkbox
+                      >
+                      <mat-checkbox [(ngModel)]="manualSunatOk"
+                        >RUC verificado manualmente en SUNAT (Activo y Habido)</mat-checkbox
+                      >
+                    </div>
+
+                    <div class="two-cols">
+                      <mat-form-field appearance="outline">
+                        <mat-label>Fecha/hora videollamada (3–5 min)</mat-label>
+                        <input
+                          matInput
+                          type="datetime-local"
+                          [(ngModel)]="videollamadaFechaLocal"
+                        />
+                      </mat-form-field>
+
+                      <mat-form-field appearance="outline">
+                        <mat-label>Estado videollamada</mat-label>
+                        <mat-select [(ngModel)]="videollamadaEstado">
+                          <mat-option value="PENDIENTE">Pendiente</mat-option>
+                          <mat-option value="AGENDADA">Agendada</mat-option>
+                          <mat-option value="COMPLETADA">Completada</mat-option>
+                          <mat-option value="NO_ASISTIO">No asistió</mat-option>
+                        </mat-select>
+                      </mat-form-field>
+                    </div>
+
+                    <mat-form-field appearance="outline" class="w-full">
+                      <mat-label>Enlace de videollamada</mat-label>
+                      <input
+                        matInput
+                        [(ngModel)]="videollamadaEnlace"
+                        placeholder="https://meet.google.com/..."
+                      />
+                    </mat-form-field>
+
+                    <div class="two-cols">
+                      <mat-form-field appearance="outline">
+                        <mat-label>Visita presencial (primeras sedes)</mat-label>
+                        <mat-select [(ngModel)]="visitaEstado">
+                          <mat-option value="NO_PROGRAMADA">No programada</mat-option>
+                          <mat-option value="PENDIENTE">Pendiente</mat-option>
+                          <mat-option value="APROBADA">Aprobada</mat-option>
+                          <mat-option value="OBSERVADA">Observada</mat-option>
+                        </mat-select>
+                      </mat-form-field>
+
+                      <mat-form-field appearance="outline">
+                        <mat-label>Resultado de visita presencial</mat-label>
+                        <input matInput [(ngModel)]="visitaNotas" />
+                      </mat-form-field>
+                    </div>
+
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      color="primary"
+                      [disabled]="busy()"
+                      (click)="saveReviewChecklist()"
+                    >
+                      Guardar checklist e inspección
+                    </button>
+                  </section>
+
+                  <!-- Decisión final -->
+                  <section class="section-block">
+                    <h3>Decisión e historial</h3>
+                    @if (app.enDisputaDireccion) {
+                      <mat-checkbox [(ngModel)]="resolveDispute">
+                        Confirmo resolución documental de disputa de dirección para esta sede
+                      </mat-checkbox>
+                    }
+                    <mat-form-field appearance="outline" class="w-full">
+                      <mat-label>Motivo o notas de la decisión</mat-label>
+                      <textarea matInput rows="2" [(ngModel)]="decisionReason"></textarea>
+                    </mat-form-field>
+                    <div class="decision-actions">
+                      <button
+                        mat-flat-button
+                        color="primary"
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="approve()"
+                      >
+                        Aprobar y verificar sede
+                      </button>
+                      <button
+                        mat-stroked-button
+                        color="warn"
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="reject()"
+                      >
+                        Rechazar con motivo
+                      </button>
+                      <button
+                        mat-stroked-button
+                        color="warn"
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="suspend()"
+                      >
+                        Suspender sede
+                      </button>
+                    </div>
+
+                    <ul class="history-list">
+                      @for (h of detail.history; track h.id) {
+                        <li>
+                          <strong>{{ h.action }}</strong> ({{ h.previousStatus || '—' }} →
+                          {{ h.newStatus }}) — {{ h.reason || 'Sin detalle' }}
+                          <small>{{ h.createdAt | date: 'short' }}</small>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                </mat-card-content>
+              </mat-card>
+            }
+          </main>
+        </div>
+      </mat-tab>
+
+      <!-- PESTAÑA 2: REPORTES DE JUGADORES Y PAGOS RETENIDOS -->
+      <mat-tab label="Reclamos y saldos ({{ reports().length }})">
+        <div class="reports-grid">
+          <h2>Reportes de jugadores ("Reportar problema")</h2>
+          @for (rep of reports(); track rep.id) {
+            <mat-card appearance="outlined" class="report-card">
+              <mat-card-content>
+                <div class="report-top">
+                  <strong>Reserva #{{ rep.bookingId }} · {{ rep.venueName }}</strong>
+                  <span class="pill">{{ rep.status }}</span>
+                </div>
+                <p>
+                  Motivo: <strong>{{ rep.reasonCode }}</strong> · Monto pagado: S/
+                  {{ rep.paidAmount.toFixed(2) }}
+                </p>
+                <p>{{ rep.description }}</p>
+
+                @if (rep.status === 'ABIERTO' || rep.status === 'EN_REVISION') {
+                  <div class="report-actions">
+                    <mat-form-field appearance="outline" class="w-full">
+                      <mat-label>Notas de resolución</mat-label>
+                      <input matInput [(ngModel)]="reportNotes[rep.id]" />
+                    </mat-form-field>
+                    <button
+                      mat-flat-button
+                      color="primary"
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="resolveReport(rep, true)"
+                    >
+                      Aprobar solicitud de devolución
+                    </button>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="resolveReport(rep, false)"
+                    >
+                      Rechazar reporte
+                    </button>
+                  </div>
+                } @else {
+                  @if (rep.status === 'REEMBOLSO_PENDIENTE') {
+                    <p>Devolución pendiente de confirmación de Mercado Pago.</p>
+                  }
+                  <small>Resolución: {{ rep.resolutionNotes }}</small>
+                }
+              </mat-card-content>
+            </mat-card>
+          } @empty {
+            <p class="empty-copy">No hay reclamos de jugadores registrados.</p>
+          }
+
+          <h2>Saldos internos pendientes de liquidación</h2>
+          @for (pay of payouts(); track pay.id) {
+            <mat-card appearance="outlined" class="report-card">
+              <mat-card-content class="payout-row">
+                <div>
+                  <strong>Reserva #{{ pay.bookingId }} · {{ pay.venueName }}</strong>
+                  <p>
+                    Neto dueño: S/ {{ pay.netOwnerAmount.toFixed(2) }} ·
+                    {{
+                      pay.newVenueRule
+                        ? 'Regla sede nueva (7 días)'
+                        : 'Regla estándar (24 h post-partido)'
+                    }}
+                    · Disponible para revisión desde: {{ pay.releasableFrom | date: 'short' }}
+                  </p>
+                </div>
+                <span class="pill">{{ pay.status }}</span>
+              </mat-card-content>
+            </mat-card>
+          }
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  }
+</section>

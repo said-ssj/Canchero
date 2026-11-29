@@ -227,57 +227,32 @@
             Selecciona por qué medios deseas recibir las notificaciones de tus partidos.
           </p>
 
-          <!-- Toggle WhatsApp -->
+          <!-- Canal activo: En la app -->
           <div class="toggle-row">
             <div class="toggle-info">
-              <span class="toggle-label">WhatsApp</span>
+              <span class="toggle-label">En la app (Activo)</span>
               <span class="toggle-desc">
-                Mensajes directos con tu código de pase, recordatorios y cambios de turno.
+                Campanitas por sede, alertas de cancha libre y avisos en tu bandeja interna.
+              </span>
+            </div>
+            <a mat-stroked-button routerLink="/notificaciones"> Mis notificaciones </a>
+          </div>
+
+          <!-- Toggle WhatsApp (no prometer envíos automáticos hasta conectar proveedor) -->
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <span class="toggle-label">WhatsApp · Próximamente</span>
+              <span class="toggle-desc">
+                Se activará cuando conectemos el número oficial y la pasarela de mensajería.
               </span>
             </div>
             <mat-slide-toggle
-              [(ngModel)]="notifWhatsApp"
-              (change)="onWhatsAppToggleChange($event.checked)"
+              [ngModel]="false"
+              [disabled]="true"
               color="primary"
-              aria-label="Activar notificaciones por WhatsApp"
+              aria-label="WhatsApp próximamente"
             ></mat-slide-toggle>
           </div>
-
-          <!-- Si activa WhatsApp y no tiene teléfono registrado -->
-          @if (notifWhatsApp && !formTelefono) {
-            <div class="whatsapp-inline-prompt" role="alert">
-              <p>
-                <strong>Número de WhatsApp requerido:</strong> Aún no tienes un teléfono registrado
-                en tu perfil. Ingrésalo a continuación para recibir tus avisos:
-              </p>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap">
-                <mat-form-field
-                  appearance="outline"
-                  subscriptSizing="dynamic"
-                  style="max-width: 240px"
-                >
-                  <span matPrefix style="padding-right: 6px; font-weight: 700">+51</span>
-                  <input
-                    matInput
-                    type="tel"
-                    [(ngModel)]="formTelefono"
-                    placeholder="987654321"
-                    maxlength="9"
-                    aria-label="Ingresa tu número de WhatsApp"
-                  />
-                </mat-form-field>
-                <button
-                  mat-flat-button
-                  type="button"
-                  class="btn-primary"
-                  (click)="saveProfile()"
-                  [disabled]="!isPhoneValid()"
-                >
-                  Guardar número
-                </button>
-              </div>
-            </div>
-          }
 
           <!-- Toggle Correo Electrónico -->
           <div class="toggle-row">

@@ -5,21 +5,33 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { VenueWeather } from '@shared/components/venue-weather/venue-weather';
 import { VenueMap } from '@shared/components/venue-map/venue-map';
 import { ProfileHeader } from '@shared/components/profile-header/profile-header';
 import { OwnerIdentity } from '@shared/components/profile-header/owner-identity';
+import { VenueAlertBell } from '@shared/components/venue-alert-bell/venue-alert-bell';
+import { VenueAlertDialog } from '@shared/components/venue-alert-dialog/venue-alert-dialog';
 import type { VenueDayHours } from '@shared/models/venue-hours.model';
 import { DatabaseService } from '@core/supabase/database.service';
+import { SeoService } from '@core/services/seo.service';
 import { CourtFilterService } from '@core/services/court-filter.service';
 import { MapsService } from '@core/services/maps.service';
-import { ReviewService, type ReviewResponse } from './review.service';
+import { ToastService } from '@core/services/toast.service';
+import { VenueAlertsService } from '@core/services/venue-alerts.service';
+import {
+  ReviewService,
+  type ReviewEligibilityResponse,
+  type ReviewResponse,
+} from './review.service';
 import { AuthService } from '@core/auth/auth.service';
 import { CourtReportService } from '@core/services/court-report.service';
 import type { Venue } from '@shared/models/venue.model';
@@ -31,6 +43,8 @@ export interface Review {
   rating: number;
   text: string;
   matchCount: number;
+  verificada: boolean;
+  courtName?: string;
 }
 
 interface ReservationMatch {
@@ -50,12 +64,16 @@ interface TimeSlot {
     VenueMap,
     ProfileHeader,
     OwnerIdentity,
+    VenueAlertBell,
+    MatButtonModule,
+    MatDialogModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatSelectModule,
-    MatIconModule,
     MatProgressSpinnerModule,
     MatProgressBarModule,
+    MatTooltipModule,
   ],
   selector: 'app-detalle',
   styleUrl: './detalle.css',
@@ -75,7 +93,11 @@ export class Detalle {
   protected readonly courtFilters = inject(CourtFilterService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly mapsService = inject(MapsService);
+  private readonly toast = inject(ToastService);
+  protected readonly venueAlerts = inject(VenueAlertsService);
+  private readonly dialog = inject(MatDialog);
   private readonly courtReportService = inject(CourtReportService, { optional: true });
+  private readonly seo = inject(SeoService, { optional: true });
   protected readonly comoLlegarModalOpen = signal(false);
   protected readonly venueHours = signal<VenueDayHours[]>([]);
   protected readonly hoursLoading = signal(false);
@@ -135,14 +157,22 @@ export class Detalle {
   });
 
   constructor() {
+    void (this.db as Partial<DatabaseService>).ensureOperationalData?.();
+    this.destroyRef.onDestroy(() => {
+      this.seo?.clearJsonLd('venue-sports-location');
+    });
+
     effect(() => {
       const current = this.venue();
+      const user = this.auth.currentUser();
       if (current) {
         this.carouselIdx.set(0);
         this.comoLlegarModalOpen.set(false);
         this.reviewModalOpen.set(false);
         this.loadReviews(current.id);
+        this.loadReviewEligibility(current.id, Boolean(user));
         void this.loadHours(current.id);
+        this.updateVenueSeo(current);
       }
     });
 
@@ -164,9 +194,14 @@ export class Detalle {
   protected readonly favorito = computed(() =>
     this.preferences.favorites().has(this.venue()?.id || ''),
   );
-  protected readonly notificaciones = computed(() =>
-    this.preferences.alerts().has(this.venue()?.id || ''),
-  );
+  protected readonly venueSports = computed(() => {
+    const list: string[] = [];
+    for (const c of this.venue()?.canchas ?? []) {
+      const label = (c.formato || c.tipo || '').trim();
+      if (label && !list.includes(label)) list.push(label);
+    }
+    return list;
+  });
   protected readonly selectedCourtId = signal<string>('');
 
   protected readonly selectedDateLabel = signal('Hoy (Vie)');
@@ -180,6 +215,9 @@ export class Detalle {
   protected readonly reviewsLoading = signal(false);
   protected readonly reviewsLoadError = signal('');
   private reviewsRequest = 0;
+  private eligibilityRequest = 0;
+  protected readonly reviewEligibility = signal<ReviewEligibilityResponse | null>(null);
+  protected readonly reviewEligibilityLoading = signal(false);
   protected readonly reviewModalOpen = signal(false);
   protected readonly reviewStars = signal(5);
   protected readonly reviewText = signal('');
@@ -202,7 +240,16 @@ export class Detalle {
 
   protected readonly canReview = computed<boolean>(() => {
     const venue = this.venue();
-    return !!venue && !!this.auth.currentUser();
+    const user = this.auth.currentUser();
+    if (!venue || !user) return false;
+    const serverEligibility = this.reviewEligibility();
+    if (serverEligibility !== null) {
+      return serverEligibility.canReview;
+    }
+    if (typeof this.reviewService.getEligibility !== 'function') {
+      return this.reservasJugadasDe(venue).length > 0;
+    }
+    return false;
   });
 
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -294,6 +341,33 @@ export class Detalle {
     );
   }
 
+  private loadReviewEligibility(venueId: string, loggedIn: boolean): void {
+    const request = ++this.eligibilityRequest;
+    if (!loggedIn || typeof this.reviewService.getEligibility !== 'function') {
+      this.reviewEligibility.set(null);
+      this.reviewEligibilityLoading.set(false);
+      return;
+    }
+    this.reviewEligibilityLoading.set(true);
+    const current = () => request === this.eligibilityRequest && this.venue()?.id === venueId;
+    this.reviewService
+      .getEligibility(venueId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (current()) this.reviewEligibilityLoading.set(false);
+        }),
+      )
+      .subscribe({
+        next: (resp) => {
+          if (current()) this.reviewEligibility.set(resp);
+        },
+        error: () => {
+          if (current()) this.reviewEligibility.set(null);
+        },
+      });
+  }
+
   private loadReviews(venueId: string): void {
     const request = ++this.reviewsRequest;
     this.reviews.set([]);
@@ -346,6 +420,8 @@ export class Detalle {
       rating: response.puntuacion,
       text: response.comentario,
       matchCount: count,
+      verificada: response.verificada ?? true,
+      courtName: response.canchaNombre || undefined,
     }));
   }
 
@@ -409,15 +485,29 @@ export class Detalle {
         this.favorito() ? 'Sede guardada en tus favoritos' : 'Sede eliminada de favoritos',
       );
   }
-  protected handleNotificationClick(): void {
-    const id = this.venue()?.id;
-    if (!id) return;
-    const saved = this.preferences.toggleAlert(id);
-    this.showToast(
-      saved
-        ? 'Preferencia guardada en este navegador. Los avisos todavía no se envían.'
-        : 'No se pudo guardar la preferencia local.',
-    );
+  protected openAvailabilityAlertDialog(): void {
+    const v = this.venue();
+    if (!v) return;
+    if (
+      !this.venueAlerts.requireLoginOrRedirect(
+        'Inicia sesión para recibir avisos cuando haya cancha libre.',
+      )
+    ) {
+      return;
+    }
+    this.dialog.open(VenueAlertDialog, {
+      data: {
+        mode: 'availability',
+        venueId: v.id,
+        venueName: v.nombre,
+        distrito: v.distrito,
+        ciudad: v.ciudad,
+        sports: this.venueSports(),
+      },
+      width: '560px',
+      maxWidth: '94vw',
+      autoFocus: false,
+    });
   }
 
   protected selectLosa(court: Court): void {
@@ -504,12 +594,11 @@ export class Detalle {
     if (!venue || text.length < 10 || !user || this.reviewSubmitting()) {
       return;
     }
-    const jugados = this.reservasJugadasDe(venue);
-    const reserva = jugados[0];
-    if (!reserva) {
-      this.reviewError.set(
-        'Necesitas una reserva completada en esta sede para publicar una opinion.',
-      );
+    const eligibleBookingId = this.reviewEligibility()?.eligibleBookings?.[0]?.bookingId;
+    const jugados = eligibleBookingId ? [] : this.reservasJugadasDe(venue);
+    const reservaId = eligibleBookingId || (jugados[0] ? String(jugados[0].id) : '');
+    if (!reservaId) {
+      this.reviewError.set('Solo puede calificar quien jugó una reserva completada en esta sede.');
       return;
     }
     this.reviewSubmitting.set(true);
@@ -521,7 +610,7 @@ export class Detalle {
         venueId: venue.id,
         playerId: user.id,
         playerName: user.nombre,
-        bookingId: String(reserva.id),
+        bookingId: reservaId,
         puntuacion: this.reviewStars(),
         comentario: text,
       })
@@ -539,6 +628,7 @@ export class Detalle {
           const [review] = this.toReviews([saved]);
           this.reviews.update((prev) => [review, ...prev.filter((item) => item.id !== review.id)]);
           this.reviewModalOpen.set(false);
+          this.loadReviewEligibility(venue.id, true);
           this.showToast('Gracias. Tu opinión fue publicada.');
         },
         error: (error) => {
@@ -594,6 +684,7 @@ export class Detalle {
   private showToast(message: string): void {
     this.toastText.set(message);
     this.toastVisible.set(true);
+    this.toast.show(message, 3000);
     if (this.toastTimer) {
       clearTimeout(this.toastTimer);
     }
@@ -662,6 +753,65 @@ export class Detalle {
     const currentId = this.selectedCourtId();
     const defaultCourt = v.canchas.find((c) => c.id === currentId) || v.canchas[0];
     this.abrirModalReporte(defaultCourt);
+  }
+
+  private updateVenueSeo(venue: Venue): void {
+    if (!this.seo) return;
+    const sports = this.venueSports();
+    const sportsText = sports.length ? sports.join(', ') : 'canchas deportivas';
+    const location = venue.ciudad ? `${venue.distrito}, ${venue.ciudad}` : venue.distrito;
+    const firstPhoto = venue.fotos?.find((f) => Boolean(f?.trim()) && !f.includes('placeholder'));
+    const canonicalPath = `/sedes/${venue.id}`;
+    const priceText = `Desde S/ ${venue.precioBase}/hora`;
+
+    this.seo.update({
+      title: `${venue.nombre} en ${venue.distrito} | Canchero`,
+      description: `Reserva ${sportsText} en ${venue.nombre} (${location}). ${priceText} con confirmación inmediata.`,
+      canonicalPath,
+      image: firstPhoto,
+    });
+
+    const ld: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'SportsActivityLocation',
+      name: venue.nombre,
+      url: `https://canchero-iota.vercel.app${canonicalPath}`,
+      description:
+        venue.descripcion?.trim() ||
+        `Complejo deportivo con ${sportsText} disponible en ${location}.`,
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: venue.direccion || location,
+        addressLocality: venue.distrito,
+        addressRegion: venue.ciudad || 'Lima',
+        addressCountry: 'PE',
+      },
+      priceRange: priceText,
+    };
+
+    if (firstPhoto) {
+      ld['image'] = firstPhoto;
+    }
+    if (sports.length > 0) {
+      ld['sport'] = sports;
+    }
+    const coords = this.coordinates();
+    if (coords) {
+      ld['geo'] = {
+        '@type': 'GeoCoordinates',
+        latitude: coords.lat,
+        longitude: coords.lng,
+      };
+    }
+    if ((venue.resenasCount ?? 0) > 0 && Number.isFinite(venue.rating) && venue.rating > 0) {
+      ld['aggregateRating'] = {
+        '@type': 'AggregateRating',
+        ratingValue: Number(venue.rating.toFixed(1)),
+        reviewCount: venue.resenasCount,
+      };
+    }
+
+    this.seo.setJsonLd('venue-sports-location', ld);
   }
 
   protected cambiarCanchaReporte(courtId: string): void {

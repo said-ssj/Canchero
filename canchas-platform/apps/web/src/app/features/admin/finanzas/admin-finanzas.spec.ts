@@ -247,13 +247,18 @@ describe('AdminFinanzas Component - Etapa 7 (Finanzas y Liquidación)', () => {
     expect(component['columnasModalOpen']()).toBe(false);
   });
 
-  it('exporta reporte financiero en CSV con descarga real y emite notificación', () => {
+  it('exporta reporte financiero en CSV con descarga real y emite notificación', async () => {
     const noticeSpy = vi.fn();
     component.notice.subscribe(noticeSpy);
 
-    // Mock click and revokeObjectURL
+    const capturedBlobs: Blob[] = [];
     const clickSpy = vi.fn();
-    const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test-url');
+    const createObjectURLSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation((blob: Blob | MediaSource) => {
+        capturedBlobs.push(blob as Blob);
+        return 'blob:test-url';
+      });
     const revokeObjectURLSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const createElementSpy = vi.spyOn(document, 'createElement').mockReturnValue({
       click: clickSpy,
@@ -267,6 +272,22 @@ describe('AdminFinanzas Component - Etapa 7 (Finanzas y Liquidación)', () => {
     expect(clickSpy).toHaveBeenCalled();
     expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:test-url');
     expect(noticeSpy).toHaveBeenCalledWith(expect.stringContaining('Reporte financiero exportado'));
+
+    expect(capturedBlobs).toHaveLength(1);
+    const bytes = new Uint8Array(await capturedBlobs[0].arrayBuffer());
+    expect(bytes.slice(0, 3)).toEqual(new Uint8Array([0xef, 0xbb, 0xbf]));
+    const csvText = await capturedBlobs[0].text();
+    expect(csvText).toContain('CANCHERO · REPORTE FINANCIERO DE SEDE');
+    expect(csvText).toContain('RESUMEN DEL REPORTE EXPORTADO');
+    expect(csvText).toContain('DESGLOSE POR MÉTODO DE PAGO');
+    expect(csvText).toContain('DETALLE DE COBROS');
+    expect(csvText).toContain('TOTALES');
+    expect(csvText).toContain('100.00');
+
+    component['exportarReporteFinanciero']('semicolon');
+    expect(capturedBlobs).toHaveLength(2);
+    const semiCsv = await capturedBlobs[1].text();
+    expect(semiCsv).toContain(';100,00;');
 
     createObjectURLSpy.mockRestore();
     revokeObjectURLSpy.mockRestore();

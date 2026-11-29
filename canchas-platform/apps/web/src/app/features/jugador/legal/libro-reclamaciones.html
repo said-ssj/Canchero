@@ -1,0 +1,324 @@
+<article class="legal-page">
+  <header class="legal-header">
+    <div>
+      <span class="legal-badge">Libro de Reclamaciones Virtual</span>
+      <span class="legal-draft-pill">Borrador · Pendiente de revisión legal</span>
+    </div>
+    <h1 class="legal-title">Libro de Reclamaciones</h1>
+    <p class="legal-date">
+      Conforme al Código de Protección y Defensa del Consumidor (Ley N.° 29571) y su Reglamento
+      (D.S. N.° 011-2011-PCM y Ley N.° 31435 · Plazo máximo de respuesta: 15 días hábiles)
+    </p>
+  </header>
+
+  <div class="legal-notice-box" role="note">
+    <mat-icon aria-hidden="true">gavel</mat-icon>
+    <div>
+      <strong>Borrador operativo pendiente de revisión legal:</strong> Proveedor titular:
+      <span class="legal-placeholder-tag"
+        >[RAZÓN SOCIAL Y RUC POR COMPLETAR CON ASESORÍA LEGAL]</span
+      >
+      · Domicilio fiscal:
+      <span class="legal-placeholder-tag">[DIRECCIÓN POR COMPLETAR]</span>. La formulación del
+      reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo para
+      presentar una denuncia ante INDECOPI.
+    </div>
+  </div>
+
+  <div class="claims-definition-grid">
+    <section class="claims-def-card">
+      <h2>Reclamo</h2>
+      <p>
+        Disconformidad directamente relacionada con los servicios de reserva o el uso de la
+        plataforma contratada.
+      </p>
+    </section>
+    <section class="claims-def-card">
+      <h2>Queja</h2>
+      <p>
+        Malestar o descontento respecto a la atención al público, trato o demora, no referido
+        directamente al bien o servicio.
+      </p>
+    </section>
+  </div>
+
+  @if (submittedReceipt(); as receipt) {
+    <mat-card class="claims-receipt-card" appearance="outlined">
+      <div class="claims-receipt-header">
+        <h2 style="margin: 0">Constancia de Hoja de Reclamación registrada</h2>
+        <span class="claims-code-pill">{{ receipt.codigoHoja }}</span>
+      </div>
+      <p style="margin: 0 0 12px; font-size: 13.5px">
+        Fecha y hora de registro: <strong>{{ formatLimaDate(receipt.fechaRegistro) }}</strong> ·
+        Plazo máximo de respuesta: <strong>{{ receipt.fechaLimiteRespuesta }}</strong> (15 días
+        hábiles).
+      </p>
+      <mat-divider style="margin-bottom: 14px" />
+      <p style="margin: 0 0 6px; font-size: 13.5px">
+        <strong>Consumidor:</strong> {{ receipt.consumidorNombres }} ({{ receipt.tipoDocumento }}
+        {{ receipt.numeroDocumento }})
+      </p>
+      <p style="margin: 0 0 6px; font-size: 13.5px">
+        <strong>Tipo:</strong> {{ receipt.tipoHoja }} · <strong>Bien:</strong>
+        {{ receipt.bienContratado }} — {{ receipt.descripcionBien }}
+      </p>
+      <p style="margin: 0 0 6px; font-size: 13.5px">
+        <strong>Detalle:</strong> {{ receipt.detalle }}
+      </p>
+      <p style="margin: 0 0 14px; font-size: 13.5px">
+        <strong>Pedido:</strong> {{ receipt.pedido }}
+      </p>
+      <div class="claims-submit-row">
+        <button mat-stroked-button type="button" (click)="printReceipt()">
+          <mat-icon aria-hidden="true">print</mat-icon>
+          <span>Imprimir / Guardar constancia</span>
+        </button>
+        <button mat-flat-button color="primary" type="button" (click)="resetForm()">
+          Registrar otra hoja
+        </button>
+      </div>
+    </mat-card>
+  } @else {
+    <mat-card class="claims-form-card" appearance="outlined">
+      @if (submitting()) {
+        <mat-progress-bar mode="indeterminate" style="margin-bottom: 14px" />
+      }
+
+      <form (ngSubmit)="submit()" novalidate>
+        <h2 class="claims-form-section-title">1. Identificación del consumidor reclamante</h2>
+
+        <div class="claims-grid-2">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Nombres y apellidos completos</mat-label>
+            <input
+              matInput
+              name="consumidorNombres"
+              [(ngModel)]="consumidorNombres"
+              required
+              maxlength="160"
+            />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Correo electrónico</mat-label>
+            <input
+              matInput
+              type="email"
+              name="correo"
+              [(ngModel)]="correo"
+              required
+              maxlength="160"
+            />
+          </mat-form-field>
+        </div>
+
+        <div class="claims-grid-2">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Tipo de documento</mat-label>
+            <mat-select name="tipoDocumento" [(ngModel)]="tipoDocumento" required>
+              <mat-option value="DNI">DNI</mat-option>
+              <mat-option value="CE">Carné de Extranjería</mat-option>
+              <mat-option value="PASAPORTE">Pasaporte</mat-option>
+              <mat-option value="RUC">RUC</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Número de documento</mat-label>
+            <input
+              matInput
+              name="numeroDocumento"
+              [(ngModel)]="numeroDocumento"
+              required
+              maxlength="20"
+            />
+          </mat-form-field>
+        </div>
+
+        <div class="claims-grid-2">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Domicilio</mat-label>
+            <input matInput name="domicilio" [(ngModel)]="domicilio" required maxlength="240" />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Teléfono / Celular</mat-label>
+            <input
+              matInput
+              type="tel"
+              name="telefono"
+              [(ngModel)]="telefono"
+              required
+              maxlength="24"
+            />
+          </mat-form-field>
+        </div>
+
+        <div style="margin-bottom: 14px">
+          <mat-checkbox name="esMenor" [(ngModel)]="esMenor">
+            El reclamante es menor de edad
+          </mat-checkbox>
+          @if (esMenor) {
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              style="width: 100%; margin-top: 10px"
+            >
+              <mat-label>Nombre completo del padre, madre o tutor</mat-label>
+              <input matInput name="padreTutor" [(ngModel)]="padreTutor" required maxlength="160" />
+            </mat-form-field>
+          }
+        </div>
+
+        <mat-divider style="margin: 18px 0" />
+
+        <h2 class="claims-form-section-title">2. Identificación del bien o servicio contratado</h2>
+
+        <mat-radio-group
+          class="claims-radio-group"
+          name="bienContratado"
+          [(ngModel)]="bienContratado"
+          aria-label="Tipo de bien contratado"
+        >
+          <mat-radio-button value="SERVICIO"
+            >Servicio (reserva de cancha / plataforma)</mat-radio-button
+          >
+          <mat-radio-button value="PRODUCTO">Producto</mat-radio-button>
+        </mat-radio-group>
+
+        <div class="claims-grid-2">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Monto reclamado en S/ (opcional)</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              step="0.01"
+              name="montoReclamado"
+              [(ngModel)]="montoReclamado"
+            />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Código de reserva o pase (opcional)</mat-label>
+            <input matInput name="codigoReserva" [(ngModel)]="codigoReserva" maxlength="64" />
+          </mat-form-field>
+        </div>
+
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          style="width: 100%; margin-bottom: 12px"
+        >
+          <mat-label>Descripción del servicio o producto</mat-label>
+          <input
+            matInput
+            name="descripcionBien"
+            [(ngModel)]="descripcionBien"
+            required
+            maxlength="300"
+            placeholder="Ej. Reserva de cancha Fútbol 7 para el 26/11/2026"
+          />
+        </mat-form-field>
+
+        <mat-divider style="margin: 18px 0" />
+
+        <h2 class="claims-form-section-title">
+          3. Detalle de la reclamación y pedido del consumidor
+        </h2>
+
+        <mat-radio-group
+          class="claims-radio-group"
+          name="tipoHoja"
+          [(ngModel)]="tipoHoja"
+          aria-label="Tipo de hoja"
+        >
+          <mat-radio-button value="RECLAMO">Reclamo</mat-radio-button>
+          <mat-radio-button value="QUEJA">Queja</mat-radio-button>
+        </mat-radio-group>
+
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          style="width: 100%; margin-bottom: 12px"
+        >
+          <mat-label>Detalle del reclamo o queja</mat-label>
+          <textarea
+            matInput
+            rows="4"
+            name="detalle"
+            [(ngModel)]="detalle"
+            required
+            maxlength="3000"
+            placeholder="Describe qué ocurrió, la sede involucrada, fecha y horario..."
+          ></textarea>
+        </mat-form-field>
+
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          style="width: 100%; margin-bottom: 12px"
+        >
+          <mat-label>Pedido del consumidor</mat-label>
+          <textarea
+            matInput
+            rows="3"
+            name="pedido"
+            [(ngModel)]="pedido"
+            required
+            maxlength="1500"
+            placeholder="Indica la solución solicitada (ej. reprogramación sin penalidad o devolución)."
+          ></textarea>
+        </mat-form-field>
+
+        @if (errorMessage()) {
+          <div class="claims-error-banner" role="alert">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        <div class="claims-submit-row">
+          <a mat-button routerLink="/ayuda">Cancelar</a>
+          <button mat-flat-button color="primary" type="submit" [disabled]="submitting()">
+            <mat-icon aria-hidden="true">send</mat-icon>
+            <span>{{ submitting() ? 'Registrando hoja…' : 'Enviar Hoja de Reclamación' }}</span>
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  }
+
+  @if (isLoggedIn() && myClaims().length > 0) {
+    <section class="legal-section" aria-label="Mis hojas registradas">
+      <h2>Mis hojas de reclamación registradas</h2>
+      <div class="claims-history-list">
+        @for (item of myClaims(); track item.id) {
+          <div class="claims-history-item">
+            <div>
+              <strong>{{ item.codigoHoja }}</strong> · {{ item.tipoHoja }} ({{ item.estado }})
+              <div style="font-size: 12.5px; color: var(--color-ink-600)">
+                {{ item.descripcionBien }} · Respuesta límite: {{ item.fechaLimiteRespuesta }}
+              </div>
+            </div>
+            <span style="font-size: 12px; color: var(--color-ink-500)">
+              {{ formatLimaDate(item.fechaRegistro) }}
+            </span>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  <div class="legal-footer-links">
+    <a mat-stroked-button routerLink="/terminos" class="legal-back-btn">
+      <span>Ver Términos y Condiciones</span>
+    </a>
+    <a mat-stroked-button routerLink="/privacidad" class="legal-back-btn">
+      <span>Ver Política de Privacidad</span>
+    </a>
+    <a mat-stroked-button routerLink="/ayuda" class="legal-back-btn">
+      <span>Centro de Ayuda (FAQ)</span>
+    </a>
+  </div>
+</article>

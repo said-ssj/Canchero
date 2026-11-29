@@ -19,9 +19,10 @@
     <p class="muted">Selecciona una sede para ver su personal.</p>
   } @else {
     <form class="assign-form" (ngSubmit)="asignar()">
-      <label>
-        <span>Correo de la cuenta</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field assign-field">
+        <mat-label>Correo de la cuenta</mat-label>
         <input
+          matInput
           type="email"
           name="email"
           required
@@ -30,15 +31,15 @@
           [ngModel]="email()"
           (ngModelChange)="email.set($event)"
         />
-      </label>
-      <label>
-        <span>Rol</span>
-        <select name="rol" [ngModel]="rol()" (ngModelChange)="rol.set($event)">
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field assign-field">
+        <mat-label>Rol</mat-label>
+        <mat-select name="rol" [ngModel]="rol()" (ngModelChange)="rol.set($event)">
           @for (r of roles(); track r.value) {
-            <option [value]="r.value">{{ r.label }} — {{ r.desc }}</option>
+            <mat-option [value]="r.value">{{ r.label }} — {{ r.desc }}</mat-option>
           }
-        </select>
-      </label>
+        </mat-select>
+      </mat-form-field>
       <button mat-flat-button type="submit" [disabled]="guardando() || !email().trim()">
         {{ guardando() ? 'Asignando…' : 'Asignar' }}
       </button>
@@ -49,38 +50,47 @@
     </p>
 
     @if (cargando()) {
-      <p class="muted">Cargando personal…</p>
+      <div class="cn-loader" role="status">
+        <mat-spinner diameter="32"></mat-spinner>
+        <span class="muted">Cargando personal…</span>
+      </div>
     } @else if (lista().length === 0) {
       <p class="muted">Esta sede aún no tiene personal asignado.</p>
     } @else {
-      <table class="staff-table">
-        <thead>
-          <tr>
-            <th scope="col">Persona</th>
-            <th scope="col">Rol</th>
-            <th scope="col">Permisos</th>
-            <th scope="col"><span class="sr-only">Acciones</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (a of lista(); track a.id) {
-            <tr>
-              <td>
-                <strong>{{ a.nombre }}</strong>
-                <div class="muted small">{{ a.email }}</div>
-              </td>
-              <td>
-                <span class="role-tag">{{ etiqueta(a.rol) }}</span>
-              </td>
-              <td class="muted small">{{ a.permisos.join(', ') }}</td>
-              <td class="actions">
-                @if (a.rol !== 'admin' || puedeGestionarAdmins()) {
-                  <button mat-stroked-button type="button" (click)="quitar(a)">Quitar</button>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
+      <table mat-table [dataSource]="lista()" class="staff-table">
+        <ng-container matColumnDef="persona">
+          <th mat-header-cell *matHeaderCellDef scope="col">Persona</th>
+          <td mat-cell *matCellDef="let a">
+            <strong>{{ a.nombre }}</strong>
+            <div class="muted small">{{ a.email }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="rol">
+          <th mat-header-cell *matHeaderCellDef scope="col">Rol</th>
+          <td mat-cell *matCellDef="let a">
+            <span class="role-tag">{{ etiqueta(a.rol) }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="permisos">
+          <th mat-header-cell *matHeaderCellDef scope="col">Permisos</th>
+          <td mat-cell *matCellDef="let a" class="muted small">{{ a.permisos.join(', ') }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="acciones">
+          <th mat-header-cell *matHeaderCellDef scope="col">
+            <span class="sr-only">Acciones</span>
+          </th>
+          <td mat-cell *matCellDef="let a" class="actions">
+            @if (a.rol !== 'admin' || puedeGestionarAdmins()) {
+              <button mat-stroked-button type="button" (click)="quitar(a)">Quitar</button>
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
       </table>
     }
   }

@@ -876,3 +876,36 @@ body.dark-theme .venue-dropdown-empty {
   min-width: 0;
   white-space: normal;
 }
+
+/* El resumen de plataforma no depende de una sede operativa. */
+.platform-header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.platform-header-title .material-symbols-outlined {
+  font-size: 22px;
+  color: var(--primary);
+}
+.global-hidden {
+  display: none !important;
+}
+.is-platform-dashboard .sidebar-status-badge {
+  display: none;
+}
+.is-platform-dashboard .sidebar-nav-item {
+  border-radius: 4px;
+}
+@media (max-width: 600px) {
+  .platform-header-title {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .platform-header-title .material-symbols-outlined {
+    display: none;
+  }
+}

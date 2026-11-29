@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { MainLayout } from './shared/components/main-layout/main-layout';
-import { authGuard } from './core/guards/auth.guard';
+import { authGuard, sessionGuard } from './core/guards/auth.guard';
+import { superadminGuard, adminHomeGuard } from './core/guards/superadmin.guard';
 import { profileCompletionGuard } from './core/guards/profile-completion.guard';
 
 export const routes: Routes = [
@@ -13,14 +14,79 @@ export const routes: Routes = [
         path: 'mensajes',
         loadComponent: () => import('./features/jugador/mensajes/mensajes').then((m) => m.Mensajes),
       },
-      { path: '', loadComponent: () => import('./features/jugador/home/home').then((m) => m.Home) },
+      {
+        path: 'notificaciones',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/jugador/notificaciones/notificaciones').then(
+            (m) => m.NotificacionesPage,
+          ),
+      },
+      {
+        path: '',
+        loadComponent: () => import('./features/jugador/home/home').then((m) => m.Home),
+        data: {
+          seo: {
+            title: 'Canchero · Reserva tu cancha fácil y rápido',
+            description:
+              'Encuentra complejos deportivos verificados en Lima y Perú. Compara horarios reales, tarifas y reserva al instante.',
+          },
+        },
+      },
       {
         path: 'buscar',
         loadComponent: () => import('./features/jugador/buscar/buscar').then((m) => m.Buscar),
+        data: {
+          seo: {
+            title: 'Buscar canchas y jugadores | Canchero',
+            description: 'Busca canchas sintéticas, sedes deportivas y jugadores en Canchero.',
+          },
+        },
       },
       {
         path: 'sedes',
         loadComponent: () => import('./features/jugador/sedes/sedes').then((m) => m.Sedes),
+        data: {
+          seo: {
+            title: 'Sedes y canchas disponibles | Canchero',
+            description:
+              'Explora canchas de Fútbol 5, Fútbol 7, Vóley, Básquet, Pádel y Tenis verificadas en Lima y Perú.',
+          },
+        },
+      },
+      {
+        path: 'canchas/:deporte',
+        loadComponent: () => import('./features/jugador/sedes/sedes').then((m) => m.Sedes),
+        data: {
+          seo: {
+            title: 'Canchas por deporte | Canchero',
+            description:
+              'Encuentra y reserva canchas verificadas por deporte en Lima y Perú al instante.',
+          },
+        },
+      },
+      {
+        path: 'canchas/:deporte/:distrito',
+        loadComponent: () => import('./features/jugador/sedes/sedes').then((m) => m.Sedes),
+        data: {
+          seo: {
+            title: 'Canchas por deporte y distrito | Canchero',
+            description:
+              'Compara precios y horarios disponibles por deporte y distrito en complejos verificados.',
+          },
+        },
+      },
+      {
+        path: 'torneos',
+        loadComponent: () =>
+          import('./features/jugador/torneos/torneos').then((m) => m.TorneosPage),
+        data: {
+          seo: {
+            title: 'Torneos deportivos (Próximamente) | Canchero',
+            description:
+              'Regístrate para enterarte cuando lancemos ligas y torneos deportivos en complejos verificados de Canchero.',
+          },
+        },
       },
       {
         path: 'sedes/:id',
@@ -30,6 +96,12 @@ export const routes: Routes = [
         path: 'accesos',
         loadComponent: () =>
           import('./features/admin/reservas/access-check').then((m) => m.AccessCheck),
+      },
+      {
+        path: 'pago/tarjeta',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/jugador/checkout/card-payment').then((m) => m.CardPayment),
       },
       {
         path: 'pago/resultado',
@@ -42,7 +114,7 @@ export const routes: Routes = [
       },
       {
         path: 'historial-pagos',
-        canActivate: [authGuard],
+        canActivate: [sessionGuard],
         loadComponent: () =>
           import('./features/jugador/historial-pagos/historial-pagos').then(
             (m) => m.PaymentHistory,
@@ -52,10 +124,22 @@ export const routes: Routes = [
         path: 'itinerario',
         loadComponent: () =>
           import('./features/jugador/itinerario/itinerario').then((m) => m.Itinerario),
+        data: {
+          seo: {
+            title: 'Mi Itinerario | Canchero',
+            description: 'Consulta tus reservas activas, reprogramaciones y pases digitales QR.',
+          },
+        },
       },
       {
         path: 'login',
         loadComponent: () => import('./features/jugador/auth/login/login').then((m) => m.Login),
+        data: {
+          seo: {
+            title: 'Iniciar sesión | Canchero',
+            description: 'Ingresa a tu cuenta de Canchero con correo o Google para reservar.',
+          },
+        },
       },
       {
         path: 'recuperar',
@@ -83,6 +167,21 @@ export const routes: Routes = [
           import('./features/jugador/auth/registro/registro').then((m) => m.Registro),
       },
       {
+        path: 'registrar-sede',
+        canActivate: [sessionGuard],
+        loadComponent: () =>
+          import('./features/jugador/owner-verification/owner-verification').then(
+            (m) => m.OwnerVerificationPage,
+          ),
+        data: {
+          seo: {
+            title: 'Registra tu complejo deportivo | Canchero',
+            description:
+              'Afilia tu sede deportiva en Canchero con nuestro flujo de verificación y recibe reservas en línea.',
+          },
+        },
+      },
+      {
         path: 'cuenta',
         loadComponent: () =>
           import('./features/jugador/cuenta/cuenta').then((m) => m.AccountSettingsPage),
@@ -90,15 +189,50 @@ export const routes: Routes = [
       {
         path: 'ayuda',
         loadComponent: () => import('./features/jugador/ayuda/ayuda').then((m) => m.HelpCenterPage),
+        data: {
+          seo: {
+            title: 'Preguntas frecuentes y ayuda | Canchero',
+            description:
+              'Resuelve dudas sobre pagos con Mercado Pago, cancelaciones, política de lluvia y verificación de canchas.',
+          },
+        },
       },
       {
         path: 'terminos',
         loadComponent: () => import('./features/jugador/legal/terminos').then((m) => m.TermsPage),
+        data: {
+          seo: {
+            title: 'Términos y condiciones | Canchero',
+            description:
+              'Condiciones de uso, reservas y pagos en Canchero (borrador pendiente de revisión legal).',
+          },
+        },
       },
       {
         path: 'privacidad',
         loadComponent: () =>
           import('./features/jugador/legal/privacidad').then((m) => m.PrivacyPage),
+        data: {
+          seo: {
+            title: 'Política de privacidad (Ley 29733) | Canchero',
+            description:
+              'Tratamiento de datos personales y derechos ARCO bajo la Ley N.° 29733 en Canchero.',
+          },
+        },
+      },
+      {
+        path: 'libro-reclamaciones',
+        loadComponent: () =>
+          import('./features/jugador/legal/libro-reclamaciones').then(
+            (m) => m.LibroReclamacionesPage,
+          ),
+        data: {
+          seo: {
+            title: 'Libro de Reclamaciones virtual | Canchero',
+            description:
+              'Registra reclamos o quejas conforme al Código de Protección y Defensa del Consumidor.',
+          },
+        },
       },
     ],
   },
@@ -108,11 +242,31 @@ export const routes: Routes = [
     canActivate: [authGuard, profileCompletionGuard],
     canActivateChild: [authGuard, profileCompletionGuard],
     children: [
-      { path: '', redirectTo: 'sedes', pathMatch: 'full' },
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [adminHomeGuard],
+        loadComponent: () =>
+          import('./features/admin/dashboard/global-dashboard').then((m) => m.GlobalDashboard),
+      },
+      {
+        path: 'dashboard',
+        canActivate: [superadminGuard],
+        loadComponent: () =>
+          import('./features/admin/dashboard/global-dashboard').then((m) => m.GlobalDashboard),
+      },
       {
         path: 'moderacion',
         loadComponent: () =>
           import('./features/admin/moderacion/moderacion').then((m) => m.Moderacion),
+      },
+      {
+        path: 'verificaciones',
+        canActivate: [superadminGuard],
+        loadComponent: () =>
+          import('./features/admin/verificaciones/admin-verificaciones').then(
+            (m) => m.AdminVerificaciones,
+          ),
       },
       {
         path: 'accesos',

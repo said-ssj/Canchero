@@ -24,8 +24,14 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { applyDateMaskToInput, isoToLocalDate, localDateToIso } from '@shared/utils/date-mask.util';
+import {
+  downloadCsvFile,
+  slugifyFilenamePart,
+  type CsvDialect,
+} from '@shared/utils/csv-export.util';
 import { DatabaseService } from '@core/supabase/database.service';
 import { AdminContext } from '../admin-context.service';
 import { AuthService } from '@core/auth/auth.service';
@@ -94,6 +100,7 @@ export const METODOS_PAGO_PRESENCIAL = ['Efectivo', 'Tarjeta', 'Yape', 'Plin'] a
     MatDatepickerModule,
     MatNativeDateModule,
     MatDialogModule,
+    MatMenuModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
   ],
@@ -684,16 +691,30 @@ export class AdminReservas {
     }
   }
 
-  exportCsv(): void {
+  exportCsv(dialect: CsvDialect = 'comma'): void {
     if (this.loading() || this.error() || !this.filteredRows().length) return;
-    const url = URL.createObjectURL(
-      new Blob(['\uFEFF', reservationCsv(this.filteredRows())], { type: 'text/csv;charset=utf-8' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `reservas-${limaDate()}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    const filterLabel =
+      this.filter() === 'pendientes'
+        ? 'Por verificar'
+        : this.filter() === 'hoy'
+          ? 'Hoy'
+          : this.filter() === 'semana'
+            ? 'Próximos 7 días'
+            : 'Todas';
+    const selectedCourt =
+      this.courtId() !== null
+        ? this.courts().find((c) => c.id === this.courtId())?.nombre || 'Cancha filtrada'
+        : 'Todas las canchas';
+
+    const csvContent = reservationCsv(this.filteredRows(), {
+      venueName: this.venueName(),
+      filterLabel,
+      courtLabel: selectedCourt,
+      searchQuery: this.query(),
+      dialect,
+    });
+    const filename = `canchero-reservas-${slugifyFilenamePart(this.venueName())}-${slugifyFilenamePart(filterLabel)}-${limaDate()}.csv`;
+    downloadCsvFile(csvContent, filename);
     this.notice.emit('Reporte CSV generado con el filtro actual.');
   }
 }

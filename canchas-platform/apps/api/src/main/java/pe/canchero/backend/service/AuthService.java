@@ -25,6 +25,12 @@ public class AuthService extends JdbcSupport {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
     private final AuthTokenService authTokenService;
+    private boolean localOwnersPreview;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureLocalOwnerPreview(org.springframework.core.env.Environment environment) {
+        localOwnersPreview = LocalPresentationPolicy.ownersEnabled(environment);
+    }
     static final int INTENTOS_ANTES_DE_ESPERA = 5;
     public static final int INTENTOS_ANTES_DE_BLOQUEO = 10;
 
@@ -34,6 +40,7 @@ public class AuthService extends JdbcSupport {
     }
 
     public boolean hasStaffAssignment(AuthUserDto user) {
+        if (!user.localOwnerPreview() && OwnerApprovalPolicy.unapprovedStoredOwner(jdbc, UUID.fromString(user.id()))) return false;
         return !new TenantPermissions(jdbc).venues(user, "sede.ver").isEmpty();
     }
 
@@ -47,7 +54,8 @@ public class AuthService extends JdbcSupport {
         if (PUBLIC_PLAYER_ROLES.contains(normalized)) {
             candidates = List.of("cliente", "jugador", "player");
         } else if (Roles.isOwner(normalized)) {
-            candidates = List.of("dueño", "dueno", "owner", "propietario");
+            // Elegir dueño solo expresa intención: la aprobación de cinco capas otorga el rol.
+            candidates = List.of("cliente", "jugador", "player");
         } else {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol de registro no permitido");
         }
@@ -126,7 +134,7 @@ public class AuthService extends JdbcSupport {
         jdbc.update("update usuario set intentos_fallidos = 0, bloqueo_hasta = null where id_usuario = ?", cuenta.id());
         return Optional.of(new AuthResponse(
                 authTokenService.issue(cuenta.id(), request.rememberMe()),
-                new AuthUserDto(cuenta.id().toString(), cuenta.nombre(), cuenta.email(), cuenta.telefono(), cuenta.rol())));
+                authorizedUser(cuenta.id(), cuenta.nombre(), cuenta.email(), cuenta.telefono(), cuenta.rol())));
     }
 
     private ResponseStatusException intentoRechazado(UUID userId) {
@@ -246,7 +254,7 @@ public class AuthService extends JdbcSupport {
     }
 
     public Optional<AuthUserDto> currentUser(UUID userId) {
-        return jdbc.query("""
+        var users = jdbc.query("""
                         select u.id_usuario, u.nombre, u.correo as email, u.telefono, r.nombre as rol
                         from usuario u
                         join rol r on r.id_rol = u.id_rol
@@ -258,7 +266,19 @@ public class AuthService extends JdbcSupport {
                         rs.getString("email"),
                         rs.getString("telefono"),
                         rs.getString("rol")),
-                userId).stream().findFirst();
+                userId);
+        // Termina la consulta y devuelve su conexión antes de comprobar la aprobación.
+        // Abrir otra conexión desde el RowMapper bloqueaba pools pequeños con peticiones simultáneas.
+        return users.stream().findFirst().map(user -> authorizedUser(
+                userId, user.nombre(), user.email(), user.telefono(), user.rol()));
+    }
+
+    private AuthUserDto authorizedUser(UUID userId, String nombre, String email, String telefono, String storedRole) {
+        boolean localPreview = Roles.isOwner(storedRole) && localOwnersPreview
+                && !OwnerApprovalPolicy.hasApplication(jdbc, userId);
+        boolean requiresApproval = Roles.isOwner(storedRole) && !localPreview && !OwnerApprovalPolicy.approved(jdbc, userId);
+        return new AuthUserDto(userId.toString(), nombre, email, telefono,
+                requiresApproval ? "cliente" : storedRole, requiresApproval, localPreview);
     }
 
     private static void validatePassword(String password) {

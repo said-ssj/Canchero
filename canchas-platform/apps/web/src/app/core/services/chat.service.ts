@@ -29,6 +29,16 @@ export interface CommunityRestriction {
   underReview: boolean;
   until: string | null;
 }
+export interface ChatAttachment {
+  id: string;
+  mimeType: string;
+  extension: string;
+  sizeBytes: number;
+  widthPx: number | null;
+  heightPx: number | null;
+  scanStatus: string;
+}
+export type ChatMessageStatus = 'sending' | 'enviado' | 'entregado' | 'visto';
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -36,6 +46,25 @@ export interface ChatMessage {
   text: string;
   createdAt: string;
   requestId: string;
+  status?: ChatMessageStatus;
+  deliveredAt?: string | null;
+  seenAt?: string | null;
+  canDeleteForEveryone?: boolean;
+  deletedForEveryone?: boolean;
+  attachments?: ChatAttachment[];
+}
+export interface ChatMessageInfo {
+  id: string;
+  status: ChatMessageStatus;
+  sentAt: string;
+  deliveredAt: string | null;
+  seenAt: string | null;
+  readReceiptsVisible: boolean;
+  deletedForEveryone: boolean;
+  attachmentCount: number;
+}
+export interface ChatPreferences {
+  readReceiptsEnabled: boolean;
 }
 export interface MessagePage {
   items: ChatMessage[];
@@ -66,14 +95,36 @@ export class ChatService {
     if (after) params['after'] = after;
     return this.http.get<MessagePage>(`${this.base}/conversations/${id}/messages`, { params });
   }
-  send(id: string, text: string, requestId: string) {
-    return this.http.post<ChatMessage>(`${this.base}/conversations/${id}/messages`, {
+  send(id: string, text: string, requestId: string, attachmentIds?: string[]) {
+    const body: { text: string; requestId: string; attachmentIds?: string[] } = {
       text,
       requestId,
-    });
+    };
+    if (attachmentIds && attachmentIds.length > 0) {
+      body.attachmentIds = attachmentIds;
+    }
+    return this.http.post<ChatMessage>(`${this.base}/conversations/${id}/messages`, body);
   }
   read(id: string, through: string) {
     return this.http.put<void>(`${this.base}/conversations/${id}/read`, { through });
+  }
+  deleteMessage(id: string, messageId: string, scope: 'everyone' | 'me') {
+    return this.http.delete<{
+      scope: 'everyone' | 'me';
+      message?: ChatMessage;
+      messageId?: string;
+    }>(`${this.base}/conversations/${id}/messages/${messageId}`, { params: { scope } });
+  }
+  messageInfo(id: string, messageId: string) {
+    return this.http.get<ChatMessageInfo>(
+      `${this.base}/conversations/${id}/messages/${messageId}/info`,
+    );
+  }
+  getPreferences() {
+    return this.http.get<ChatPreferences>(`${this.base}/preferences`);
+  }
+  updatePreferences(readReceiptsEnabled: boolean) {
+    return this.http.put<ChatPreferences>(`${this.base}/preferences`, { readReceiptsEnabled });
   }
   block(peerId: string, enabled: boolean) {
     const url = `${this.base}/users/${peerId}/block`;

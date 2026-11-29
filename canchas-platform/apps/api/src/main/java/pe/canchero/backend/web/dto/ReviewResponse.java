@@ -11,9 +11,22 @@ public record ReviewResponse(
         String comentario,
         String fecha,
         Integer canchaId,
-        String canchaNombre) {
+        String canchaNombre,
+        Boolean verificada) {
 
     public ReviewResponse(String id, String sedeId, String clienteNombre, int puntuacion, String comentario, String fecha) {
-        this(id, sedeId, clienteNombre, puntuacion, comentario, fecha, null, null);
+        this(id, sedeId, clienteNombre, puntuacion, comentario, fecha, null, null, null);
+    }
+
+    public ReviewResponse(
+            String id,
+            String sedeId,
+            String clienteNombre,
+            int puntuacion,
+            String comentario,
+            String fecha,
+            Integer canchaId,
+            String canchaNombre) {
+        this(id, sedeId, clienteNombre, puntuacion, comentario, fecha, canchaId, canchaNombre, null);
     }
 }

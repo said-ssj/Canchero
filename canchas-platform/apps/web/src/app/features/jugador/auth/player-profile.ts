@@ -12,10 +12,9 @@ import { CommunityProfilePage } from './community-profile';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 interface District {
   id_departamento: number;
@@ -36,10 +35,9 @@ interface District {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatIconModule,
     MatButtonModule,
     MatProgressSpinnerModule,
-    MatProgressBarModule,
+    MatTooltipModule,
   ],
   templateUrl: './player-profile.html',
   styleUrl: './player-profile.css',
@@ -243,20 +241,18 @@ export class PlayerProfilePage {
     this.photoError.set('');
     const heic =
       /\.(heic|heif)$/i.test(file.name) || /^image\/hei[cf](?:-sequence)?$/i.test(file.type);
-    const mime = /\.svg$/i.test(file.name)
-      ? 'image/svg+xml'
-      : /\.webp$/i.test(file.name)
-        ? 'image/webp'
-        : /\.png$/i.test(file.name)
-          ? 'image/png'
-          : /\.jpe?g$/i.test(file.name)
-            ? 'image/jpeg'
-            : file.type;
+    const mime = /\.webp$/i.test(file.name)
+      ? 'image/webp'
+      : /\.png$/i.test(file.name)
+        ? 'image/png'
+        : /\.jpe?g$/i.test(file.name)
+          ? 'image/jpeg'
+          : file.type;
     if (
-      (!heic && !['image/jpeg', 'image/png', 'image/svg+xml', 'image/webp'].includes(mime)) ||
+      (!heic && !['image/jpeg', 'image/png', 'image/webp'].includes(mime)) ||
       file.size > 5_000_000
     ) {
-      this.photoError.set('Elige una imagen JPG, PNG, SVG, WebP o HEIC/HEIF de hasta 5 MB.');
+      this.photoError.set('Elige una imagen JPG, PNG, WebP o HEIC/HEIF de hasta 5 MB.');
       return;
     }
     this.readingPhoto.set(true);

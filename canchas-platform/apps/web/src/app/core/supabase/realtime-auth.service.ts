@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, effect, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { createClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '@env/environment';
 import { AuthService } from '../auth/auth.service';
 
@@ -18,10 +18,8 @@ export class RealtimeAuthService {
   private readonly http = inject(HttpClient);
   private cached?: RealtimeToken & { session: string };
   private pending?: { session: string; request: Promise<string> };
-  private readonly client = createClient(environment.supabaseUrl, environment.supabaseAnonKey, {
-    accessToken: () => this.accessToken(),
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  private clientPromise?: Promise<SupabaseClient>;
+  private clientInstance?: SupabaseClient;
 
   constructor() {
     let previousUser: string | undefined;
@@ -29,23 +27,41 @@ export class RealtimeAuthService {
       const user = this.auth.user()?.id;
       if (previousUser !== user) {
         this.cached = undefined;
-        void this.client.removeAllChannels();
+        if (this.clientInstance) {
+          void this.clientInstance.removeAllChannels();
+        }
       }
       previousUser = user;
     });
     inject(DestroyRef).onDestroy(() => {
-      void this.client.removeAllChannels();
+      if (this.clientInstance) {
+        void this.clientInstance.removeAllChannels();
+      }
     });
+  }
+
+  private async getClient(): Promise<SupabaseClient> {
+    if (this.clientInstance) return this.clientInstance;
+    if (!this.clientPromise) {
+      this.clientPromise = import('@supabase/supabase-js').then(({ createClient }) => {
+        this.clientInstance = createClient(environment.supabaseUrl, environment.supabaseAnonKey, {
+          accessToken: () => this.accessToken(),
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
+        return this.clientInstance;
+      });
+    }
+    return this.clientPromise;
   }
 
   async privateChannel(topic: string) {
     const session = this.auth.authToken();
-    const token = await this.accessToken();
+    const [client, token] = await Promise.all([this.getClient(), this.accessToken()]);
     // subscribe() es síncrono: sin este paso el primer join puede salir sin JWT.
-    await this.client.realtime.setAuth(token);
+    await client.realtime.setAuth(token);
     if (session !== this.auth.authToken())
       throw new Error('La sesión cambió; vuelve a conectar Realtime.');
-    return this.client.channel(topic, { config: { private: true } });
+    return client.channel(topic, { config: { private: true } });
   }
 
   async accessToken(): Promise<string> {

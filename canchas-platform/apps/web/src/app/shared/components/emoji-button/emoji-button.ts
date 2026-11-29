@@ -1,15 +1,19 @@
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EmojiDialog } from './emoji-dialog';
 import { insertEmoji } from './emoji-insertion';
 @Component({
   selector: 'app-emoji-button',
+  imports: [MatButtonModule, MatTooltipModule],
   template: `<button
+      mat-icon-button
       type="button"
       [disabled]="disabled()"
       aria-label="Agregar emoji"
-      title="Agregar emoji"
+      matTooltip="Agregar emoji"
       (click)="open()"
     >
       <span class="material-symbols-outlined" aria-hidden="true">sentiment_satisfied</span>

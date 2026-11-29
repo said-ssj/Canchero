@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { ThemeToggle } from '@shared/components/theme-toggle/theme-toggle';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
@@ -17,6 +18,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
     FormsModule,
     RouterLink,
     ThemeToggle,
+    MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,

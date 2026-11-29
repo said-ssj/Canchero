@@ -1,148 +1,168 @@
 <div class="help-page">
-  <!-- Cabecera -->
   <header class="help-header">
     <div
       class="help-header-badge"
       [class.online]="availability().active"
       [class.offline]="!availability().active"
     >
-      <span class="material-symbols-outlined icon-16" aria-hidden="true">
+      <mat-icon class="badge-icon" aria-hidden="true">
         {{ availability().active ? 'check_circle' : 'schedule' }}
-      </span>
+      </mat-icon>
       <span>{{ availability().message }} · {{ availability().submessage }}</span>
     </div>
     <h1>Centro de Ayuda Canchero</h1>
     <p class="help-subtitle">
-      Encuentra respuestas inmediatas sobre tus reservas, pagos y canchas deportivas, o comunícate
-      directamente con nuestro equipo de atención.
+      Respuestas claras sobre pagos protegidos, cancelaciones, política ante lluvia, verificación
+      anti-fraude de canchas y atención al consumidor.
     </p>
   </header>
 
-  <!-- Tarjeta de contacto WhatsApp -->
   <section class="support-card" aria-labelledby="support-card-title">
     <div class="support-info">
       <div class="support-icon-wrap" aria-hidden="true">
-        <span class="material-symbols-outlined icon-28">chat</span>
+        <mat-icon>support_agent</mat-icon>
       </div>
       <div>
-        <h2 id="support-card-title" class="support-title">¿Necesitas soporte personalizado?</h2>
+        <h2 id="support-card-title" class="support-title">¿Necesitas ayuda con tu reserva?</h2>
         <p class="support-meta">
-          Escríbenos por WhatsApp (+51 987 654 321). Atención de lunes a domingo de 08:00 a 23:00.
+          Escríbenos a <strong>{{ supportEmail }}</strong
+          >. WhatsApp oficial se habilitará cuando completemos el número corporativo verificado.
         </p>
       </div>
     </div>
-    <a
-      [href]="whatsAppUrl()"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="btn-whatsapp"
-      mat-flat-button
-      aria-label="Abrir chat de WhatsApp con el soporte de Canchero"
-    >
-      <span class="material-symbols-outlined" aria-hidden="true">send</span>
-      <span>Escribir por WhatsApp</span>
-    </a>
+    <div class="support-actions">
+      <a
+        [href]="supportMailUrl()"
+        mat-flat-button
+        color="primary"
+        class="btn-support-mail"
+        aria-label="Enviar correo al equipo de soporte de Canchero"
+      >
+        <mat-icon aria-hidden="true">mail</mat-icon>
+        <span>Escribir por correo</span>
+      </a>
+      <a mat-stroked-button routerLink="/libro-reclamaciones">
+        <mat-icon aria-hidden="true">menu_book</mat-icon>
+        <span>Libro de Reclamaciones</span>
+      </a>
+    </div>
   </section>
 
-  <!-- Buscador de Preguntas Frecuentes -->
   <section class="faq-search-wrap" aria-label="Buscador de preguntas frecuentes">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="faq-search-field">
       <mat-label>Buscar en las preguntas frecuentes</mat-label>
-      <span
-        matPrefix
-        class="material-symbols-outlined"
-        style="margin-left: 8px; color: var(--color-ink-400)"
-        aria-hidden="true"
-      >
-        search
-      </span>
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
       <input
         matInput
         type="search"
-        [(ngModel)]="searchQuery"
-        placeholder="Ej. cancelar, lluvia, métodos de pago, pase digital..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        placeholder="Ej. lluvia, cancelar, devolver dinero, cancha real..."
         aria-label="Buscar en preguntas frecuentes"
       />
-      @if (searchQuery.trim()) {
+      @if (searchQuery().trim()) {
         <button
           mat-icon-button
           matSuffix
           type="button"
-          (click)="searchQuery = ''"
+          (click)="searchQuery.set('')"
           aria-label="Limpiar búsqueda"
           matTooltip="Limpiar"
         >
-          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          <mat-icon aria-hidden="true">close</mat-icon>
         </button>
       }
     </mat-form-field>
+
+    <mat-chip-listbox
+      class="faq-filter-chips"
+      aria-label="Filtrar preguntas por tema"
+      [value]="selectedCategory()"
+      (change)="selectedCategory.set($event.value || 'todas')"
+    >
+      @for (cat of categories; track cat.id) {
+        <mat-chip-option [value]="cat.id" [selected]="selectedCategory() === cat.id">
+          {{ cat.label }}
+        </mat-chip-option>
+      }
+    </mat-chip-listbox>
   </section>
 
-  <!-- Lista de Preguntas Frecuentes en Acordeón -->
   <section aria-labelledby="faq-title">
     <div class="faq-section-title">
       <h2 id="faq-title" style="margin: 0; font-size: 18px">Preguntas frecuentes</h2>
-      <span class="faq-count"
-        >{{ filteredFaqs().length }}
-        {{ filteredFaqs().length === 1 ? 'resultado' : 'preguntas' }}</span
-      >
+      <span class="faq-count">
+        {{ filteredFaqs().length }}
+        {{ filteredFaqs().length === 1 ? 'resultado' : 'preguntas' }}
+      </span>
     </div>
 
     @if (filteredFaqs().length > 0) {
-      <mat-accordion class="faq-accordion" multi="false">
+      <mat-accordion class="faq-accordion" [multi]="false">
         @for (faq of filteredFaqs(); track faq.id) {
           <mat-expansion-panel>
             <mat-expansion-panel-header>
-              <mat-panel-title style="align-items: center">
+              <mat-panel-title class="faq-panel-title-row">
                 <span class="faq-category-tag">{{ faq.categoryLabel }}</span>
                 <span>{{ faq.question }}</span>
               </mat-panel-title>
             </mat-expansion-panel-header>
             <div class="faq-panel-content">
-              <p style="margin: 0">{{ faq.answer }}</p>
+              <p>{{ faq.answer }}</p>
+              @if (faq.proposalNote) {
+                <p class="faq-proposal-note" role="note">
+                  <mat-icon aria-hidden="true">gavel</mat-icon>
+                  <span>{{ faq.proposalNote }}</span>
+                </p>
+              }
             </div>
           </mat-expansion-panel>
         }
       </mat-accordion>
     } @else {
-      <!-- Estado vacío si no hay coincidencias -->
       <div class="faq-empty-state" role="status">
-        <span class="material-symbols-outlined faq-empty-icon" aria-hidden="true">search_off</span>
-        <h3 class="faq-empty-title">No encontramos respuestas para "{{ searchQuery }}"</h3>
+        <mat-icon class="faq-empty-icon" aria-hidden="true">search_off</mat-icon>
+        <h3 class="faq-empty-title">No encontramos respuestas para "{{ searchQuery() }}"</h3>
         <p class="faq-empty-text">
-          Prueba con otras palabras como "reserva", "pago" o "lluvia", o escríbenos directamente a
-          nuestro WhatsApp de soporte.
+          Prueba con palabras como "lluvia", "pago", "devolver" o "cancha real", o escríbenos por
+          correo.
         </p>
-        <a
-          [href]="whatsAppUrl()"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn-whatsapp"
-          mat-flat-button
-        >
-          <span class="material-symbols-outlined" aria-hidden="true">chat</span>
-          <span>Preguntar por WhatsApp</span>
-        </a>
+        <div class="faq-empty-actions">
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="searchQuery.set(''); selectedCategory.set('todas')"
+          >
+            Ver todas las preguntas
+          </button>
+          <a [href]="supportMailUrl()" mat-flat-button color="primary">
+            <mat-icon aria-hidden="true">mail</mat-icon>
+            <span>Escribir a {{ supportEmail }}</span>
+          </a>
+        </div>
       </div>
     }
   </section>
 
-  <!-- Sección exclusiva para administradores de sede -->
+  <section class="legal-shortcuts-bar" aria-label="Documentos legales pendientes de revisión">
+    <span>Documentación legal (borradores sujetos a revisión por un abogado):</span>
+    <div class="legal-shortcuts-links">
+      <a mat-button routerLink="/terminos">Términos y condiciones</a>
+      <a mat-button routerLink="/privacidad">Política de privacidad (Ley 29733)</a>
+      <a mat-button routerLink="/libro-reclamaciones">Libro de Reclamaciones</a>
+    </div>
+  </section>
+
   @if (isOwner()) {
     <aside class="owner-help-box" aria-label="Soporte para dueños de sede">
       <div>
         <h3 class="owner-help-title">¿Administras un complejo deportivo?</h3>
         <p class="owner-help-desc">
-          Para gestionar tus canchas, tarifas, turnos, caja y personal, ingresa a tu Panel de
-          Administración.
+          Gestiona tus canchas, tarifas, turnos, caja y personal desde tu Panel de Administración.
         </p>
       </div>
-      <a
-        routerLink="/admin"
-        mat-stroked-button
-        style="border-color: #ea580c; color: #ea580c; font-weight: 700"
-      >
-        <span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span>
+      <a routerLink="/admin" mat-stroked-button class="owner-admin-btn">
+        <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
         <span>Ir al Panel de Administración</span>
       </a>
     </aside>

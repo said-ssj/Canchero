@@ -108,6 +108,29 @@ class MercadoPagoPostgresTest {
         approve(id);assertEquals("reembolsado",service.state(id,PLAYER_1).estado());assertNull(service.state(id,PLAYER_1).passToken());
         assertEquals("revocado",jdbc.queryForObject("select estado from reserva_acceso",String.class));
     }
+    @Test void partialRefundRequiresReviewWithoutReleasingTheCourt() {
+        UUID id=start(); approve(id);
+        var p=payment(id,"10001"); p.put("transaction_amount_refunded",10);
+        service.reconcile("10001",p);
+        var state=service.state(id,PLAYER_1);
+        assertEquals("revision",state.estado()); assertNull(state.passToken());
+        assertEquals("A",jdbc.queryForObject("select estado from reserva where id_reserva=?",String.class,state.reservaId()));
+        assertEquals("revision",jdbc.queryForObject("select estado_liquidacion from pago_reserva where numero_operacion='MP:10001'",String.class));
+        approve(id); assertEquals("revision",service.state(id,PLAYER_1).estado());
+    }
+    @Test void confirmedRefundSettlesOnlyPendingReports() throws Exception {
+        Path root=Path.of("../..");
+        for(String file:List.of("20261125120000_servicio_archivos_seguro.sql", "20261125160000_verificacion_duenos_antifraude.sql", "20261128053501_auditoria_estados_financieros.sql"))
+            jdbc.execute(Files.readString(root.resolve("supabase/migrations").resolve(file)));
+        UUID id=start(); approve(id); int booking=service.state(id,PLAYER_1).reservaId();
+        jdbc.update("insert into reporte_problema_reserva(id_reserva,id_jugador,id_sede,motivo_codigo,descripcion,estado) values(?,?,?,'OTRO','Incidencia de prueba comprobada','REEMBOLSO_PENDIENTE')",booking,PLAYER_1_ID,VENUE_A);
+        var p=payment(id,"10001"); p.put("transaction_amount_refunded",10); service.reconcile("10001",p);
+        assertEquals("REEMBOLSO_PENDIENTE",jdbc.queryForObject("select estado from reporte_problema_reserva",String.class));
+        assertEquals("EN_DISPUTA",jdbc.queryForObject("select estado from retencion_pago_dueno",String.class));
+        p.put("status","refunded"); service.reconcile("10001",p);
+        assertEquals("REEMBOLSADO",jdbc.queryForObject("select estado from reporte_problema_reserva",String.class));
+        assertEquals("REEMBOLSADO",jdbc.queryForObject("select estado from retencion_pago_dueno",String.class));
+    }
     @Test void scanConsumesExactlyOnePerRequestAndCannotCrossVenues(){
         UUID id=start();approve(id);clock.set(Instant.parse("2026-10-23T15:00:00Z"));
         var scanner=new ReservationAccessService(jdbc,manager,clock);String token=service.state(id,PLAYER_1).passToken();UUID request=UUID.randomUUID();

@@ -48,6 +48,13 @@ public class MercadoPagoService {
     private void requireReady(){if(!available())throw error(HttpStatus.SERVICE_UNAVAILABLE,"El pago de prueba aun requiere configuracion. No se ha confirmado ni cobrado una reserva.");}
 
     public StartResponse start(StartRequest request,AuthUserDto user) {
+        UUID checkout=hold(request,user,false);
+        return preference(checkout);
+    }
+    public State prepareCard(StartRequest request,AuthUserDto user) {
+        return state(hold(request,user,true),user);
+    }
+    private UUID hold(StartRequest request,AuthUserDto user,boolean card) {
         requireReady();
         if(user==null)throw error(HttpStatus.UNAUTHORIZED,"Inicia sesion");
         if(request==null || request.idempotencyKey()==null || !request.idempotencyKey().matches("[A-Za-z0-9_-]{8,100}")
@@ -55,7 +62,7 @@ public class MercadoPagoService {
             throw error(HttpStatus.BAD_REQUEST,"Selecciona horario, cupos y una clave de operacion valida");
         int court;try {court=Integer.parseInt(request.courtId());}catch(RuntimeException e){throw error(HttpStatus.BAD_REQUEST,"Cancha invalida");}
         var selections=normalize(request);
-        String fingerprint=PaymentCrypto.hash(court+"|"+selections+"|"+request.cupos());
+        String fingerprint=PaymentCrypto.hash(court+"|"+selections+"|"+request.cupos()+(card?"|card":""));
         UUID userId=UUID.fromString(user.id());
         expire();
         UUID checkout=tx.execute(status->{
@@ -95,11 +102,15 @@ public class MercadoPagoService {
                     values(?,?,?,?,?,?,?,?,?,?)
                     """,id,Integer.parseInt(booking.id()),userId,ordinal==0?request.idempotencyKey():"block_"+root+"_"+ordinal,
                     fingerprint,amount,request.cupos(),settings.collectorId(),deadline,ordinal==0?null:root);
+                if(card)jdbc.update("update mp_checkout set modalidad='card' where id=?",id);
                 total=total.add(amount);ordinal++;
             }
             jdbc.update("update mp_checkout set monto=? where id=?",total,root);
             return root;
         });
+        return checkout;
+    }
+    private StartResponse preference(UUID checkout) {
         var data=row(checkout,false);
         String url=(String)data.get("checkout_url");
         if(url==null){
@@ -208,12 +219,23 @@ public class MercadoPagoService {
                 insert into mp_pago(payment_id,id_checkout,estado,monto) values(?,?,?,?)
                 on conflict(payment_id) do update set estado=excluded.estado,actualizado_en=now()
                 """,paymentId,id,providerStatus,amount);
-            if(Set.of("refunded","charged_back").contains(providerStatus) || p.path("transaction_amount_refunded").decimalValue().signum()>0){
-                String local="charged_back".equals(providerStatus)?"contracargo":"reembolsado";
+            BigDecimal refunded = p.path("transaction_amount_refunded").decimalValue();
+            boolean chargeback = "charged_back".equals(providerStatus);
+            boolean fullRefund = "refunded".equals(providerStatus) || (refunded.signum()>0 && refunded.compareTo(amount)>=0);
+            if(chargeback || fullRefund || refunded.signum()>0){
+                String local=chargeback?"contracargo":fullRefund?"reembolsado":"revision";
                 for(var block:blocks){
+                    int booking=((Number)block.get("id_reserva")).intValue();
                     jdbc.update("update mp_checkout set estado=?,actualizado_en=now() where id=?",local,block.get("id"));
-                    jdbc.update("update reserva set estado='I',usmod='MERCADOPAGO',fecmod=now() where id_reserva=?",block.get("id_reserva"));
+                    // Una devolución parcial no libera una cancha todavía pagada en parte.
+                    if(chargeback || fullRefund) jdbc.update("update reserva set estado='I',usmod='MERCADOPAGO',fecmod=now() where id_reserva=?",booking);
                     jdbc.update("update reserva_acceso set estado='revocado' where id=?",block.get("id"));
+                    if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('public.retencion_pago_dueno') is not null",Boolean.class))) {
+                        jdbc.update("update retencion_pago_dueno set estado=?,motivo_bloqueo=?,actualizado_en=now() where id_reserva=?",
+                            fullRefund&&!chargeback?"REEMBOLSADO":"EN_DISPUTA",
+                            fullRefund&&!chargeback?"Devolución total confirmada por Mercado Pago":"Contracargo o devolución parcial: requiere revisión",booking);
+                        if(fullRefund&&!chargeback) jdbc.update("update reporte_problema_reserva set estado='REEMBOLSADO' where id_reserva=? and estado='REEMBOLSO_PENDIENTE'",booking);
+                    }
                 }
                 jdbc.update("update pago_reserva set estado_liquidacion=? where numero_operacion=?",local,"MP:"+paymentId);return;
             }

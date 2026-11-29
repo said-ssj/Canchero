@@ -13,8 +13,8 @@ import { AdminVenueRequired } from '../components/venue-required/venue-required'
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -24,7 +24,22 @@ import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatMenuModule } from '@angular/material/menu';
 import { applyDateMaskToInput, isoToLocalDate, localDateToIso } from '@shared/utils/date-mask.util';
+import {
+  buildStructuredCsv,
+  csvInt,
+  csvMoney,
+  csvPercent,
+  csvText,
+  downloadCsvFile,
+  formatIsoDatePE,
+  formatLimaDateTime,
+  slugifyFilenamePart,
+  type CsvDialect,
+  type StructuredCsvTable,
+} from '@shared/utils/csv-export.util';
 import { DatabaseService } from '@core/supabase/database.service';
 import { AuthService } from '@core/auth/auth.service';
 import { PosService } from '@core/services/pos.service';
@@ -48,8 +63,8 @@ import type {
     CommonModule,
     FormsModule,
     RouterLink,
-    MatCardModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatIconModule,
     MatSelectModule,
     MatFormFieldModule,
@@ -59,6 +74,8 @@ import type {
     MatPaginatorModule,
     MatDatepickerModule,
     MatNativeDateModule,
+    MatMenuModule,
+    MatTooltipModule,
   ],
   templateUrl: './admin-finanzas.html',
   styleUrl: './admin-finanzas.css',
@@ -266,6 +283,10 @@ export class AdminFinanzas {
           fechaLabel: reserva?.fecha
             ? `${reserva.fecha}, ${reserva.hora_inicio || 'Hora sin registrar'}`
             : `${pago.fecha_pago || 'Fecha sin registrar'}, ${pago.hora_pago || 'Hora sin registrar'}`,
+          fechaIso: String(reserva?.fecha || pago.fecha_pago || '').slice(0, 10),
+          horario: reserva?.hora_inicio
+            ? `${reserva.hora_inicio}${reserva.hora_fin ? ` - ${reserva.hora_fin}` : ''}`
+            : String(pago.hora_pago || ''),
           canchaNombre: cancha?.nombre || 'Cancha sin registrar',
           servicio: reserva?.hora_inicio
             ? `Alquiler ${reserva.hora_inicio} - ${reserva.hora_fin}`
@@ -587,42 +608,187 @@ export class AdminFinanzas {
     this.desgloseGeneralModalOpen.set(false);
   }
 
-  protected exportarReporteFinanciero(): void {
-    const data = this.facturablesFiltrados().map((f) => ({
-      Código: f.codigoCorto,
-      Fecha: f.fechaLabel,
-      Cancha: f.canchaNombre,
-      Servicio: f.servicio,
-      Método: f.metodo,
-      Monto_Bruto_PEN: f.monto.toFixed(2),
-      Comision_Registrada_PEN: f.comision.toFixed(2),
-      Neto_Registrado_PEN: f.neto.toFixed(2),
-      Liquidado: f.liquidado ? 'Sí' : 'No',
-    }));
-
-    if (data.length === 0) {
+  protected exportarReporteFinanciero(dialect: CsvDialect = 'comma'): void {
+    const filtered = this.facturablesFiltrados();
+    if (filtered.length === 0) {
       this.notice.emit('No hay cobros para exportar en el filtro seleccionado');
       return;
     }
 
-    const headers = Object.keys(data[0]);
-    const cell = (value: unknown) => {
-      let text = String(value ?? '');
-      if (/^\s*[=+@-]/.test(text)) text = "'" + text;
-      return '"' + text.replace(/"/g, '""') + '"';
-    };
-    const rows = data.map((obj) => headers.map((h) => cell((obj as any)[h])).join(','));
-    const csvContent = [headers.join(','), ...rows].join('\n');
+    const sorted = [...filtered].sort((a, b) => {
+      const ka = `${a.fechaIso || ''}_${a.horario || ''}_${a.codigoCorto}`;
+      const kb = `${b.fechaIso || ''}_${b.horario || ''}_${b.codigoCorto}`;
+      return ka.localeCompare(kb);
+    });
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `reporte-financiero-${this.periodoTag()}-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const totalBruto = round2(sorted.reduce((acc, f) => acc + f.monto, 0));
+    const totalComision = round2(sorted.reduce((acc, f) => acc + f.comision, 0));
+    const totalNeto = round2(sorted.reduce((acc, f) => acc + f.neto, 0));
+    const liquidados = sorted.filter((f) => f.liquidado);
+    const pendientes = sorted.filter((f) => !f.liquidado);
+    const totalLiquidado = round2(liquidados.reduce((acc, f) => acc + f.neto, 0));
+    const totalPendiente = round2(pendientes.reduce((acc, f) => acc + f.neto, 0));
 
-    this.notice.emit(`Reporte financiero exportado (${data.length} registros)`);
+    const methodMap = new Map<string, { count: number; monto: number }>();
+    for (const row of sorted) {
+      const current = methodMap.get(row.metodo) ?? { count: 0, monto: 0 };
+      methodMap.set(row.metodo, {
+        count: current.count + 1,
+        monto: round2(current.monto + row.monto),
+      });
+    }
+    const methodRows = [...methodMap.entries()]
+      .sort((a, b) => b[1].monto - a[1].monto)
+      .map(([metodo, info]) => [
+        csvText(metodo),
+        csvInt(info.count),
+        csvMoney(info.monto),
+        csvPercent(totalBruto > 0 ? (info.monto / totalBruto) * 100 : 0),
+      ]);
+
+    const tabLabel =
+      this.facturablesTab() === 'liquidado'
+        ? 'Solo liquidados'
+        : this.facturablesTab() === 'pendiente'
+          ? 'Solo pendientes'
+          : 'Todos';
+    const canchaLabel =
+      this.selectedCanchaFilter() === 'all' ? 'Todas las canchas' : this.selectedCanchaFilter();
+    const searchLabel = this.facturablesSearch().trim();
+
+    const sections: StructuredCsvTable[] = [
+      {
+        title: 'RESUMEN DEL REPORTE EXPORTADO',
+        headers: ['Indicador', 'Monto (S/)', 'Detalle'],
+        rows: [
+          ['Ingreso bruto por reservas', csvMoney(totalBruto), `${sorted.length} cobros`],
+          [
+            'Comisión plataforma registrada',
+            csvMoney(totalComision),
+            totalComision > 0 ? 'Importes registrados por reserva' : 'Sin comisión registrada',
+          ],
+          ['Ingreso neto de la sede', csvMoney(totalNeto), 'Bruto menos comisión registrada'],
+          [
+            'Monto ya liquidado',
+            csvMoney(totalLiquidado),
+            `${liquidados.length} cobros transferidos`,
+          ],
+          [
+            'Monto pendiente de liquidación',
+            csvMoney(totalPendiente),
+            `${pendientes.length} cobros pendientes`,
+          ],
+        ],
+      },
+      {
+        title: 'DESGLOSE POR MÉTODO DE PAGO',
+        headers: ['Método de pago', 'Cobros', 'Monto bruto (S/)', 'Participación (%)'],
+        rows: methodRows,
+        footer: ['TOTAL', csvInt(sorted.length), csvMoney(totalBruto), csvPercent(100)],
+      },
+    ];
+
+    const hasConsolidadoExtra =
+      this.ventasProductos().length > 0 ||
+      this.comprasMercaderia().length > 0 ||
+      this.egresosOperativosCaja() > 0 ||
+      this.totalAbonosCreditos() > 0;
+    if (hasConsolidadoExtra) {
+      const uc = this.utilidadConsolidada();
+      sections.push({
+        title: 'BALANCE CONSOLIDADO DE LA SEDE (PERÍODO)',
+        headers: ['Concepto', 'Monto (S/)', 'Detalle'],
+        rows: [
+          ['Alquileres de canchas (bruto)', csvMoney(uc.alquileresBruto), 'Período seleccionado'],
+          [
+            'Ventas de cantina / POS',
+            csvMoney(uc.cantinaBruto),
+            `${this.ventasProductos().length} ventas`,
+          ],
+          ['Abonos de créditos y fiados', csvMoney(uc.abonosCredito), 'Cobros de cuentas'],
+          [
+            'Compras de mercadería',
+            csvMoney(-uc.compras),
+            `${this.comprasMercaderia().length} recepciones`,
+          ],
+          ['Egresos operativos de caja', csvMoney(-uc.egresosCaja), 'Movimientos de caja'],
+          ['Comisión plataforma', csvMoney(-uc.comisionAlquileres), 'Comisiones registradas'],
+        ],
+        footer: [
+          'UTILIDAD NETA CONSOLIDADA',
+          csvMoney(uc.utilidadNeta),
+          `Margen ${uc.margenPorcentaje}%`,
+        ],
+      });
+    }
+
+    sections.push({
+      title: 'DETALLE DE COBROS',
+      headers: [
+        'N°',
+        'Código de reserva',
+        'Fecha',
+        'Horario',
+        'Cancha',
+        'Servicio',
+        'Método de pago',
+        'Monto bruto (S/)',
+        'Comisión plataforma (S/)',
+        'Neto sede (S/)',
+        'Estado de liquidación',
+      ],
+      rows: sorted.map((f, index) => [
+        csvInt(index + 1),
+        csvText(f.codigoCorto),
+        formatIsoDatePE(f.fechaIso || f.fechaLabel),
+        csvText(f.horario || ''),
+        csvText(f.canchaNombre),
+        csvText(f.servicio),
+        csvText(f.metodo),
+        csvMoney(f.monto),
+        csvMoney(f.comision),
+        csvMoney(f.neto),
+        f.liquidado ? 'Liquidado' : 'Pendiente de corte',
+      ]),
+      footer: [
+        '',
+        'TOTALES',
+        '',
+        '',
+        '',
+        '',
+        csvInt(sorted.length),
+        csvMoney(totalBruto),
+        csvMoney(totalComision),
+        csvMoney(totalNeto),
+        '',
+      ],
+    });
+
+    const csvContent = buildStructuredCsv(
+      {
+        title: 'CANCHERO · REPORTE FINANCIERO DE SEDE',
+        metadata: [
+          ['Sede', this.venueName()],
+          ['Período', `${this.periodoActual()} (${this.periodoTag()})`],
+          [
+            'Filtros aplicados',
+            `Estado: ${tabLabel} · Cancha: ${canchaLabel}${searchLabel ? ` · Búsqueda: "${searchLabel}"` : ''}`,
+          ],
+          ['Moneda', 'Soles peruanos (PEN - S/)'],
+          ['Generado el', formatLimaDateTime()],
+          ['Total de cobros exportados', String(sorted.length)],
+        ],
+        sections,
+      },
+      dialect,
+    );
+
+    const filename = `canchero-finanzas-${slugifyFilenamePart(this.venueName())}-${slugifyFilenamePart(this.periodoTag())}-${limaDate()}.csv`;
+    downloadCsvFile(csvContent, filename);
+
+    this.notice.emit(`Reporte financiero exportado (${sorted.length} registros)`);
   }
 
   protected verDetalleFacturable(codigo: string): void {

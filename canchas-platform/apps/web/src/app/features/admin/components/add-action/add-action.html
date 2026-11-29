@@ -1,4 +1,4 @@
-<button type="button" class="card management-add add-action" (click)="activated.emit()">
+<button type="button" matRipple class="card management-add add-action" (click)="activated.emit()">
   <span class="material-symbols-outlined icon" aria-hidden="true">{{ icon() }}</span>
   <span class="add-action-copy">
     <strong>{{ label() }}</strong>
@@ -6,5 +6,7 @@
       <small>{{ description() }}</small>
     }
   </span>
-  <span class="material-symbols-outlined icon add-action-arrow" aria-hidden="true">arrow_forward</span>
+  <span class="material-symbols-outlined icon add-action-arrow" aria-hidden="true"
+    >arrow_forward</span
+  >
 </button>

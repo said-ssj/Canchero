@@ -26,6 +26,7 @@
               }
             ],
             "styles": [
+              "src/styles/material-theme.scss",
               "src/styles.css"
             ],
             "allowedCommonJsDependencies": [
@@ -72,7 +73,10 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "setupFiles": ["src/test-network-boundary.ts"]
+            "setupFiles": [
+              "src/test-network-boundary.ts"
+            ],
+            "runnerConfig": "vitest-base.config.mts"
           }
         }
       }

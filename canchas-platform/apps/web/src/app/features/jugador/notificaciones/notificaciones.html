@@ -1,0 +1,315 @@
+<main class="notifications-page container" id="main">
+  <header class="notif-header">
+    <div>
+      <h1>Mis notificaciones</h1>
+      <p class="notif-subtitle">
+        Gestiona las campanitas de tus sedes, alertas de cancha libre y tu bandeja de avisos.
+      </p>
+      <div class="notif-meta-row">
+        <span class="antispam-pill">
+          <mat-icon aria-hidden="true">shield</mat-icon>
+          Anti-spam activo: {{ todayCount() }} de {{ dailyLimit() }} avisos hoy · agrupación cada
+          {{ channels().groupingWindowMinutes }} min
+        </span>
+      </div>
+    </div>
+
+    <div class="notif-header-actions">
+      <button mat-flat-button color="primary" type="button" (click)="openCreateAvailabilityWatch()">
+        <mat-icon aria-hidden="true">notifications_active</mat-icon>
+        Avísame cuando haya cancha libre
+      </button>
+    </div>
+  </header>
+
+  <section class="channel-card" aria-label="Canales de notificación">
+    <div class="channel-card-title">
+      <mat-icon aria-hidden="true">hub</mat-icon>
+      <strong>Canal de entrega</strong>
+    </div>
+    <div class="channel-chips">
+      <span class="channel-pill is-active">
+        <mat-icon aria-hidden="true">notifications</mat-icon>
+        En la app · Activo
+      </span>
+      <span
+        class="channel-pill is-disabled"
+        matTooltip="El envío por correo se activará cuando configures el dominio de envío."
+      >
+        <mat-icon aria-hidden="true">mail_outline</mat-icon>
+        Correo · Próximamente
+      </span>
+      <span
+        class="channel-pill is-disabled"
+        matTooltip="WhatsApp se habilitará cuando conectemos el proveedor oficial."
+      >
+        <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
+        WhatsApp · Próximamente
+      </span>
+    </div>
+  </section>
+
+  @if (alerts.loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando notificaciones" />
+  }
+
+  @if (alerts.error()) {
+    <mat-card class="state-card error-card" role="alert">
+      <mat-card-content class="state-content">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <p>{{ alerts.error() }}</p>
+        <button mat-stroked-button type="button" (click)="alerts.loadSummary()">Reintentar</button>
+      </mat-card-content>
+    </mat-card>
+  }
+
+  <mat-tab-group class="notif-tabs" dynamicHeight>
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span
+          [matBadge]="unreadCount()"
+          [matBadgeHidden]="unreadCount() === 0"
+          matBadgeSize="small"
+          matBadgeColor="warn"
+          class="tab-label-badge"
+        >
+          Bandeja
+        </span>
+      </ng-template>
+
+      <section class="tab-content-wrap" aria-label="Bandeja de notificaciones">
+        @if (unreadCount() > 0) {
+          <div class="inbox-toolbar">
+            <span>{{ unreadCount() }} sin leer</span>
+            <button mat-button type="button" (click)="alerts.markAllRead()">
+              <mat-icon aria-hidden="true">done_all</mat-icon>
+              Marcar todas como leídas
+            </button>
+          </div>
+        }
+
+        @if (notificationsList().length === 0) {
+          <mat-card class="state-card">
+            <mat-card-content class="state-content">
+              <mat-icon class="state-icon" aria-hidden="true">notifications_none</mat-icon>
+              <h2>Tu bandeja está al día</h2>
+              <p>
+                Cuando se libere una cancha vigilada, baje una tarifa o cambie una sede con
+                campanita activa, lo verás aquí.
+              </p>
+              <a mat-stroked-button routerLink="/sedes">Explorar sedes</a>
+            </mat-card-content>
+          </mat-card>
+        } @else {
+          <div class="cards-stack">
+            @for (item of notificationsList(); track item.id) {
+              <mat-card
+                class="inbox-item-card"
+                [class.is-unread]="!item.leida"
+                appearance="outlined"
+              >
+                <mat-card-content class="inbox-item-body">
+                  <div class="inbox-item-top">
+                    <span class="type-chip">
+                      <mat-icon aria-hidden="true">{{ typeMeta[item.tipo].icon }}</mat-icon>
+                      {{ typeMeta[item.tipo].label }}
+                    </span>
+                    <div class="inbox-item-badges">
+                      @if (item.eventosAgrupados > 1) {
+                        <span class="grouped-badge">
+                          {{ item.eventosAgrupados }} avisos agrupados
+                        </span>
+                      }
+                      <span class="item-date">{{
+                        formatLimaDateTime(item.updatedAt || item.createdAt)
+                      }}</span>
+                    </div>
+                  </div>
+
+                  <h3 class="inbox-item-title">{{ item.titulo }}</h3>
+                  <p class="inbox-item-message">{{ item.mensaje }}</p>
+
+                  <div class="inbox-item-actions">
+                    @if (item.enlace) {
+                      <a
+                        mat-button
+                        [routerLink]="item.enlace"
+                        (click)="alerts.markNotificationRead(item.id)"
+                      >
+                        Ver detalle
+                      </a>
+                    }
+                    @if (!item.leida) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="alerts.markNotificationRead(item.id)"
+                      >
+                        Marcar leída
+                      </button>
+                    }
+                  </div>
+                </mat-card-content>
+              </mat-card>
+            }
+          </div>
+        }
+      </section>
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span>Mis campanitas ({{ subscriptionsList().length }})</span>
+      </ng-template>
+
+      <section class="tab-content-wrap" aria-label="Sedes suscritas">
+        @if (subscriptionsList().length === 0) {
+          <mat-card class="state-card">
+            <mat-card-content class="state-content">
+              <mat-icon class="state-icon" aria-hidden="true">stadium</mat-icon>
+              <h2>Todavía no sigues ninguna sede con campanita</h2>
+              <p>Toca la campanita en cualquier complejo deportivo para recibir sus alertas.</p>
+              <a mat-flat-button color="primary" routerLink="/sedes">Ir a sedes</a>
+            </mat-card-content>
+          </mat-card>
+        } @else {
+          <div class="cards-stack">
+            @for (sub of subscriptionsList(); track sub.id) {
+              <mat-card class="subscription-card" appearance="outlined">
+                <mat-card-content>
+                  <div class="sub-header">
+                    <div>
+                      <a [routerLink]="['/sedes', sub.sedeId]" class="sub-title-link">
+                        {{ sub.sedeNombre }}
+                      </a>
+                      <p class="sub-location">
+                        {{ sub.distrito }}{{ sub.ciudad ? ', ' + sub.ciudad : '' }}
+                      </p>
+                    </div>
+                    <div class="sub-header-controls">
+                      <mat-slide-toggle
+                        [checked]="sub.activa"
+                        (change)="toggleSubscriptionMaster(sub, $event.checked)"
+                        color="primary"
+                        [attr.aria-label]="'Activar campanita en ' + sub.sedeNombre"
+                      />
+                      <button
+                        mat-icon-button
+                        type="button"
+                        matTooltip="Personalizar en diálogo"
+                        aria-label="Personalizar alertas"
+                        (click)="openVenueConfig(sub)"
+                      >
+                        <mat-icon>tune</mat-icon>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        matTooltip="Quitar sede"
+                        aria-label="Quitar campanita de esta sede"
+                        (click)="removeSubscription(sub)"
+                      >
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    </div>
+                  </div>
+
+                  <mat-divider class="sub-divider" />
+
+                  <div class="sub-types-grid">
+                    @for (code of allTypes; track code) {
+                      <div class="sub-type-toggle">
+                        <span class="sub-type-name">
+                          <mat-icon aria-hidden="true">{{ typeMeta[code].icon }}</mat-icon>
+                          {{ typeMeta[code].label }}
+                        </span>
+                        <mat-slide-toggle
+                          [checked]="sub.activa && sub.tipos.includes(code)"
+                          (change)="toggleSubscriptionType(sub, code, $event.checked)"
+                          color="primary"
+                          [attr.aria-label]="typeMeta[code].label + ' para ' + sub.sedeNombre"
+                        />
+                      </div>
+                    }
+                  </div>
+                </mat-card-content>
+              </mat-card>
+            }
+          </div>
+        }
+      </section>
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span>Alertas de cancha libre ({{ watchesList().length }})</span>
+      </ng-template>
+
+      <section class="tab-content-wrap" aria-label="Alertas de disponibilidad">
+        @if (watchesList().length === 0) {
+          <mat-card class="state-card">
+            <mat-card-content class="state-content">
+              <mat-icon class="state-icon" aria-hidden="true">event_available</mat-icon>
+              <h2>Sin alertas de cancha libre</h2>
+              <p>
+                Crea una alerta indicando distrito o sede, deporte, fecha y franja horaria para
+                avisarte apenas se libere un horario.
+              </p>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                (click)="openCreateAvailabilityWatch()"
+              >
+                Crear alerta ahora
+              </button>
+            </mat-card-content>
+          </mat-card>
+        } @else {
+          <div class="cards-stack">
+            @for (watch of watchesList(); track watch.id) {
+              <mat-card class="watch-card" appearance="outlined">
+                <mat-card-content class="watch-body">
+                  <div>
+                    <div class="watch-title">
+                      <mat-icon aria-hidden="true">schedule</mat-icon>
+                      <strong>
+                        {{ watch.sedeNombre || 'Distrito: ' + (watch.distrito || 'Lima') }}
+                      </strong>
+                      @if (watch.deporte) {
+                        <span class="grouped-badge">{{ watch.deporte }}</span>
+                      }
+                    </div>
+                    <p class="watch-meta">
+                      {{ watch.fecha }} · {{ watch.horaInicio }} – {{ watch.horaFin }}
+                      @if (watch.ultimoAvisoEn) {
+                        · Último aviso: {{ formatLimaDateTime(watch.ultimoAvisoEn) }}
+                      }
+                    </p>
+                  </div>
+                  <div class="sub-header-controls">
+                    <mat-slide-toggle
+                      [checked]="watch.activa"
+                      (change)="alerts.toggleAvailabilityWatch(watch.id, $event.checked)"
+                      color="primary"
+                      aria-label="Activar o pausar alerta de disponibilidad"
+                    />
+                    <button
+                      mat-icon-button
+                      type="button"
+                      matTooltip="Eliminar alerta"
+                      aria-label="Eliminar alerta de disponibilidad"
+                      (click)="alerts.deleteAvailabilityWatch(watch.id)"
+                    >
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  </div>
+                </mat-card-content>
+              </mat-card>
+            }
+          </div>
+        }
+      </section>
+    </mat-tab>
+  </mat-tab-group>
+</main>

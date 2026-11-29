@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { Itinerario } from './itinerario';
 import { DatabaseService } from '@core/supabase/database.service';
 import { AuthService } from '@core/auth/auth.service';
@@ -14,6 +14,8 @@ import type { Booking } from '@shared/models/booking.model';
 describe('Itinerario Component - Fase 6: Mi Itinerario Privado', () => {
   let fixture: ComponentFixture<Itinerario>;
   let component: Itinerario;
+
+  afterEach(() => vi.useRealTimers());
 
   const isLoggedInSignal = signal(false);
   const currentUserSignal = signal<User | null>(null);
@@ -37,7 +39,7 @@ describe('Itinerario Component - Fase 6: Mi Itinerario Privado', () => {
       courtId: 'court-101',
       venueName: 'Complejo Deportivo Norte',
       venueId: 'venue-10',
-      fecha: '2026-11-20', // Futura
+      fecha: '2026-11-20', // Futura respecto al reloj fijado por la prueba
       horario: '19:00 - 20:00',
       total: 120,
       status: 'Confirmada',
@@ -82,6 +84,8 @@ describe('Itinerario Component - Fase 6: Mi Itinerario Privado', () => {
   };
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T15:00:00-05:00'));
     vi.clearAllMocks();
     confirm.mockResolvedValue(true);
     isLoggedInSignal.set(false);
@@ -108,6 +112,43 @@ describe('Itinerario Component - Fase 6: Mi Itinerario Privado', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+
+  it('no ofrece QR ni compartir para una retención sin pago, ni inventa importes pagados', async () => {
+    isLoggedInSignal.set(true);
+    currentUserSignal.set({
+      id: 'payer',
+      nombre: 'Titular',
+      email: 'payer@example.test',
+      rol: 'cliente',
+    } as User);
+    mockDatabaseService.fetchMyBookings.mockResolvedValue([
+      {
+        ...sampleBookingsServer[0],
+        status: 'Pendiente',
+        paidAmount: undefined,
+        paymentStatus: undefined,
+        balanceAmount: undefined,
+      },
+    ]);
+    createComponent();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const booking = component['serverBookings']()[0];
+    expect(booking.paidAmount).toBe(0);
+    expect(booking.balanceAmount).toBe(120);
+    expect(booking.paymentStatus).toBe('pendiente');
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Pendiente de pago');
+    expect(text).toContain('Continuar pago');
+    expect(text).not.toContain('Ver pase QR');
+    const windowOpen = vi.spyOn(window, 'open').mockImplementation(() => null);
+    component['openQr'](booking);
+    component['compartirWhatsApp'](booking);
+    expect(component['qrAbierto']()).toBe(false);
+    expect(windowOpen).not.toHaveBeenCalled();
+    expect(component['paseActivo']()).toBeUndefined();
+    expect(text).toContain('Sin pases activos');
+  });
 
   it('Caso 1: Usuario no autenticado no consulta el servidor y muestra mensaje de inicio de sesión', () => {
     isLoggedInSignal.set(false);
@@ -370,6 +411,7 @@ describe('Itinerario Component - Fase 6: Mi Itinerario Privado', () => {
       total: 150,
       status: 'CONFIRMADO',
       paidAmount: 150,
+      paymentStatus: 'aprobado',
       balanceAmount: 0,
       jugadores: ['Renato'],
     };

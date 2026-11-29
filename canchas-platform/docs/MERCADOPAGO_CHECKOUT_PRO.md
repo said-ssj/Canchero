@@ -1,3 +1,5 @@
+> Flujo anterior: el nuevo checkout usa Card Payment Brick. Ver [MERCADOPAGO_TARJETAS.md](MERCADOPAGO_TARJETAS.md). Se conserva este documento para operaciones existentes.
+
 # Mercado Pago Checkout Pro — Canchero (prueba)
 
 ## Qué está implementado localmente

@@ -1,5 +1,4 @@
-@import 'leaflet/dist/leaflet.css';
-@import '@angular/material/prebuilt-themes/azure-blue.css';
+@import './styles/fonts.css';
 @import './styles/tema.css';
 
 /* ==========================================================================
@@ -17,21 +16,6 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
-  --mat-sys-body-large-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-body-medium-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-body-small-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-display-large-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-display-medium-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-display-small-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-headline-large-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-headline-medium-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-headline-small-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-title-large-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-title-medium-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-title-small-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-label-large-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-label-medium-font: 'Plus Jakarta Sans', sans-serif;
-  --mat-sys-label-small-font: 'Plus Jakarta Sans', sans-serif;
   --mat-sys-hover-state-layer-opacity: 0;
   --mat-button-filled-container-shape: 6px;
   --mat-button-outlined-container-shape: 6px;
@@ -120,7 +104,6 @@ textarea {
 .btn-action-orange,
 .btn-login-primary,
 .btn-login-secondary,
-.btn-login-guest,
 .btn-submit-registro,
 .btn-add-player,
 .btn-apply-coupon,
@@ -1847,7 +1830,7 @@ body.dark-theme .venue-title {
 body.dark-theme .sedes-hero-subtitle,
 :root.dark-theme .hero-subtitle,
 body.dark-theme .hero-subtitle {
-  color: #6d6d6d !important;
+  color: #d1d5db !important;
 }
 
 :root.dark-theme .sedes-hero-badge,
@@ -3481,11 +3464,9 @@ body.dark-theme .btn-historial:hover,
 .btn-bell,
 .btn-theme-toggle,
 .profile-avatar-btn,
-.nav-search-btn,
 button.btn-bell,
 button.btn-theme-toggle,
-button.profile-avatar-btn,
-button.nav-search-btn {
+button.profile-avatar-btn {
   border: none !important;
   border-radius: 50% !important;
   background: transparent !important;
@@ -4032,4 +4013,48 @@ body.dark-theme .cn-field-textarea .mdc-floating-label {
 }
 .community-page button[mat-icon-button] {
   --mat-icon-button-state-layer-size: 22px;
+}
+
+/* Dashboard global: controles Material de 4px y acciones de icono sin superficie. */
+.global-dashboard-overlay {
+  border-radius: 4px !important;
+  --mat-datepicker-calendar-container-shape: 4px;
+  --mat-select-container-shape: 4px;
+  --mat-option-hover-state-layer-color: transparent;
+}
+.global-dashboard-overlay .mat-calendar-body-cell-content {
+  border-radius: 4px;
+}
+.global-dashboard-overlay .mat-datepicker-content {
+  border-radius: 4px;
+}
+.global-dashboard .mat-mdc-icon-button,
+.is-platform-dashboard .admin-top-header .mat-mdc-icon-button {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  --mat-icon-button-touch-target-display: none;
+  --mat-icon-button-state-layer-size: 24px;
+  --mat-icon-button-hover-state-layer-opacity: 0;
+  --mat-icon-button-pressed-state-layer-opacity: 0;
+}
+.global-dashboard .mat-mdc-button-touch-target,
+.is-platform-dashboard .admin-top-header .mat-mdc-icon-button .mat-mdc-button-touch-target {
+  display: none !important;
+}
+.global-dashboard :is(.mat-mdc-button-persistent-ripple, .mat-mdc-button-ripple),
+.is-platform-dashboard
+  .admin-top-header
+  .mat-mdc-icon-button
+  :is(.mat-mdc-button-persistent-ripple, .mat-mdc-button-ripple) {
+  display: none;
+}
+.global-dashboard .mat-expansion-panel-header:hover {
+  background: transparent !important;
 }

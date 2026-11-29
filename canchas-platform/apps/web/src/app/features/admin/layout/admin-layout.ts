@@ -94,6 +94,13 @@ export class AdminLayout implements OnInit, OnDestroy {
     ),
     { initialValue: this.router.url.includes('/admin/sedes') },
   );
+  readonly isGlobalDashboard = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects.split('?')[0] === '/admin/dashboard'),
+    ),
+    { initialValue: this.router.url.split('?')[0] === '/admin/dashboard' },
+  );
   private readonly theme = inject(ThemeService);
   readonly isDarkMode = this.theme.isDark;
   readonly adminModalPrivacidadOpen = signal(false);
@@ -225,6 +232,7 @@ export class AdminLayout implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    void (this.db as Partial<DatabaseService>).ensureOperationalData?.();
     // Set default venue if none active yet
     if (!this.db.sedeOperativaId() && this.sedesDelDueno().length > 0) {
       this.db.setSedeOperativaId(this.sedesDelDueno()[0].id);

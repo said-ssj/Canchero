@@ -325,6 +325,8 @@ class CashAndLegacyOperationsIsolationTest {
         tokenPlayer2 = tokenService.issue(player2Id, true);
         tokenAdmin = tokenService.issue(adminId, true);
 
+        OwnerApprovalTestSupport.approve(jdbc, ownerAId, ownerBId);
+
         mvc = MockMvcBuilders.standaloneSetup(
                         new CashController(cashService, venueStateService, accessService),
                         new CajaController(cashService, accessService),

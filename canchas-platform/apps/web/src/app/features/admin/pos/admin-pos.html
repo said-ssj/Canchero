@@ -188,7 +188,7 @@
                   class="pos-chip-btn"
                   [class.active]="posService.categoriaSeleccionada() === cat.id"
                   [attr.aria-pressed]="posService.categoriaSeleccionada() === cat.id"
-                  [title]="cat.nombre"
+                  [matTooltip]="cat.nombre"
                   (click)="setCategoriaPOS(cat.id)"
                 >
                   <mat-icon aria-hidden="true">{{ cat.icono }}</mat-icon>

@@ -1,4 +1,4 @@
-<article class="card management-card">
+<mat-card appearance="outlined" class="card management-card">
   <div class="management-card-photo-wrap">
     @if (sede().imagen_url || sede().logo_url) {
       <img
@@ -37,18 +37,18 @@
     <p class="small sede-description">{{ sede().descripcion || 'Sin descripción registrada' }}</p>
 
     <div class="row card-actions">
-      <button type="button" class="btn" (click)="viewCourts.emit()">
+      <button mat-stroked-button type="button" class="btn" (click)="viewCourts.emit()">
         <span class="material-symbols-outlined icon" aria-hidden="true">sports_soccer</span>
         <span>Ver canchas</span>
       </button>
-      <button type="button" class="btn" (click)="edit.emit()">
+      <button mat-stroked-button type="button" class="btn" (click)="edit.emit()">
         <span class="material-symbols-outlined icon" aria-hidden="true">edit</span>
         <span>Editar</span>
       </button>
-      <button type="button" class="btn" (click)="hours.emit()">
+      <button mat-stroked-button type="button" class="btn" (click)="hours.emit()">
         <span class="material-symbols-outlined icon" aria-hidden="true">schedule</span>
         <span>Horarios</span>
       </button>
     </div>
   </div>
-</article>
+</mat-card>

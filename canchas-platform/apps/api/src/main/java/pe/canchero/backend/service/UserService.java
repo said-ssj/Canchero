@@ -64,6 +64,11 @@ public class UserService extends JdbcSupport {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol no permitido. Roles válidos: user, userPremium, cliente, dueno, admin, almacen, ayudante, cajero");
         }
 
+        if (Roles.isOwner(targetRoleNorm) && !OwnerApprovalPolicy.approved(jdbc, targetUserId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Aprueba primero la verificación antifraude completa del solicitante; asignar un rol no sustituye la revisión");
+        }
+
         // Buscar el id_rol correspondiente
         List<Integer> rolIds = jdbc.queryForList("""
                 select id_rol from rol

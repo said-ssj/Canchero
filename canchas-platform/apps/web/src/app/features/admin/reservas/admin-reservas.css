@@ -75,6 +75,22 @@ p {
   gap: 10px;
   flex-wrap: wrap;
 }
+.csv-export-group {
+  display: inline-flex;
+  align-items: stretch;
+}
+.csv-export-group .csv-export-main {
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+.csv-export-group .csv-export-caret {
+  min-width: 34px !important;
+  width: 34px;
+  padding: 0 !important;
+  margin-left: -1px;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
 .filters {
   display: flex;
   align-items: center;

@@ -2,22 +2,28 @@
   <div class="container">
     <div class="footer-grid">
       <div class="footer-column">
-        <a routerLink="/" class="brand-logo" style="margin-bottom: 1rem;">
+        <a routerLink="/" class="brand-logo" style="margin-bottom: 1rem">
           <div class="brand-icon">C</div>
-          <span class="brand-name" style="color: #FFFFFF;">Canchero<span class="brand-badge">.MVP</span></span>
+          <span class="brand-name" style="color: #ffffff"
+            >Canchero<span class="brand-badge">.MVP</span></span
+          >
         </a>
         <p>
-          La mejor plataforma para encontrar y reservar canchas y complejos deportivos de manera rápida y segura.
+          La plataforma para encontrar y reservar canchas verificadas en Lima y Perú de manera
+          rápida y segura.
         </p>
       </div>
 
       <div class="footer-column">
-        <h3>Sedes</h3>
+        <h3>Sedes por zona</h3>
         <ul>
-          <li><a routerLink="/sedes">Lima Centro</a></li>
-          <li><a routerLink="/sedes">Lima Norte</a></li>
-          <li><a routerLink="/sedes">Lima Sur</a></li>
-          <li><a routerLink="/sedes">Callao</a></li>
+          @for (item of zoneLinks; track item.zona) {
+            <li>
+              <a [routerLink]="['/sedes']" [queryParams]="{ zona: item.zona }">
+                {{ item.label }}
+              </a>
+            </li>
+          }
         </ul>
       </div>
 
@@ -25,17 +31,89 @@
         <h3>Servicios</h3>
         <ul>
           <li><a routerLink="/sedes">Alquiler de Canchas</a></li>
-          <li><button type="button" class="footer-pending" disabled title="Próximamente">Academias</button></li>
-          <li><button type="button" class="footer-pending" disabled title="Próximamente">Torneos</button></li>
-          <li><button type="button" class="footer-pending" disabled title="Próximamente">Eventos Corporativos</button></li>
+          <li>
+            <a routerLink="/torneos">Torneos <span class="footer-soon-pill">Próximamente</span></a>
+          </li>
+          <li><a routerLink="/registrar-sede">Registra tu complejo</a></li>
+          <li>
+            <button
+              mat-button
+              type="button"
+              class="footer-pending"
+              disabled
+              matTooltip="Próximamente"
+            >
+              Academias
+            </button>
+          </li>
+          <li>
+            <button
+              mat-button
+              type="button"
+              class="footer-pending"
+              disabled
+              matTooltip="Próximamente"
+            >
+              Eventos Corporativos
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <div class="footer-column">
+        <h3>Información legal</h3>
+        <ul>
+          <li><a routerLink="/ayuda">Preguntas frecuentes</a></li>
+          <li><a routerLink="/terminos">Términos y condiciones</a></li>
+          <li><a routerLink="/privacidad">Privacidad (Ley 29733)</a></li>
+          <li><a routerLink="/libro-reclamaciones">Libro de Reclamaciones</a></li>
         </ul>
       </div>
 
       <div class="footer-column">
         <h3>Contacto</h3>
-        <p><strong>Email:</strong> {{ contact().email }}</p>
-        <p><strong>Teléfono:</strong> {{ contact().phone }}</p>
-        <p><strong>Dirección:</strong> {{ contact().address }}</p>
+        @if (whatsappUrl(); as waUrl) {
+          <p>
+            <strong>WhatsApp:</strong>
+            <a [href]="waUrl" target="_blank" rel="noopener noreferrer" class="footer-contact-link">
+              {{ whatsappDisplay() }}
+            </a>
+          </p>
+        } @else {
+          <p class="footer-contact-note">
+            <strong>WhatsApp oficial:</strong> por confirmar (<a
+              routerLink="/ayuda"
+              class="footer-contact-link"
+              >Ayuda</a
+            >)
+          </p>
+        }
+
+        @if (emailAddress(); as email) {
+          <p>
+            <strong>Correo:</strong>
+            <a [href]="'mailto:' + email" class="footer-contact-link">{{ email }}</a>
+          </p>
+        }
+
+        <p><strong>Ubicación:</strong> {{ contact().address || 'Lima, Perú' }}</p>
+
+        @if (socialLinks().length > 0) {
+          <div class="footer-social-list" aria-label="Redes sociales oficiales">
+            @for (social of socialLinks(); track social.id) {
+              <a
+                [href]="social.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="footer-social-pill"
+              >
+                {{ social.label }}
+              </a>
+            }
+          </div>
+        } @else {
+          <p class="footer-social-pending">Redes oficiales próximamente</p>
+        }
       </div>
     </div>
 

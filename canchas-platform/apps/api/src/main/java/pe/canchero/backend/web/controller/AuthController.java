@@ -25,6 +25,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AuthController.class);
 
     private final AuthService data;
     private final AuthTokenService authTokenService;
@@ -115,7 +116,17 @@ public class AuthController {
     }
 
     @ExceptionHandler(DataAccessException.class)
-    public ResponseEntity<ErrorResponse> databaseUnavailable() {
+    public ResponseEntity<ErrorResponse> databaseUnavailable(DataAccessException failure) {
+        String sqlState = "unknown";
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.sql.SQLException sql && sql.getSQLState() != null
+                    && sql.getSQLState().matches("[A-Z0-9]{5}")) {
+                sqlState = sql.getSQLState();
+                break;
+            }
+        }
+        // Never log the exception itself: JDBC messages can contain SQL, accounts or secrets.
+        log.warn("Authentication database operation failed: SQLState={}", sqlState);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(new ErrorResponse("No se pudo validar la cuenta con la base de datos. Intentalo nuevamente."));
     }

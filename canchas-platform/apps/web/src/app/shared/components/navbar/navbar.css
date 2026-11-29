@@ -2,6 +2,26 @@
    PERFIL DE USUARIO COMPACTO & MENÚ HAMBURGUESA
    ========================================================================== */
 
+.nav-notif-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--color-ink-700);
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.nav-notif-btn mat-icon,
+.mobile-menu-btn mat-icon {
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+}
+
 .nav-message-icon {
   display: inline-flex;
   align-items: center;
@@ -675,8 +695,8 @@ body.dark-theme .profile-menu-item:hover .menu-label {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 36px;
+    width: 22px;
+    height: 22px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -823,6 +843,9 @@ body.dark-theme .profile-menu-item:hover .menu-label {
     padding-inline: 12px;
     gap: 8px;
   }
+  .nav-actions {
+    gap: 6px;
+  }
   .brand-logo {
     gap: 7px;
   }
@@ -837,6 +860,25 @@ body.dark-theme .profile-menu-item:hover .menu-label {
   }
 }
 
+@media (max-width: 360px) {
+  .nav-actions {
+    gap: 4px;
+  }
+  .brand-name {
+    font-size: 16px;
+  }
+  .brand-icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* El objetivo táctil no debe sobresalir del icono y ensanchar la página. */
+:host ::ng-deep .nav-actions .mat-mdc-button-touch-target {
+  width: 100%;
+  height: 100%;
+}
+
 /* ==========================================================================
    BOTÓN DE BÚSQUEDA Y MODAL OVERLAY (IMAGEN 5)
    ========================================================================== */
@@ -845,9 +887,9 @@ body.dark-theme .profile-menu-item:hover .menu-label {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
   border: none;
   background: transparent;
   border-radius: 50%;

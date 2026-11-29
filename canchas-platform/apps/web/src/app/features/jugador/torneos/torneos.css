@@ -1,0 +1,128 @@
+.torneos-page {
+  padding-top: 40px;
+  padding-bottom: 56px;
+  max-width: 780px;
+}
+
+.torneos-hero {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.soon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.14);
+  color: #c2410c;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.soon-badge mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.torneos-hero h1 {
+  margin: 14px 0 10px;
+  font-size: clamp(1.85rem, 3.6vw, 2.5rem);
+  color: var(--color-ink-900, #0f1c15);
+}
+
+.torneos-lead {
+  margin: 0 auto;
+  max-width: 620px;
+  color: var(--color-ink-600, #4b5751);
+}
+
+.torneos-card {
+  border-radius: 16px;
+  padding: 10px;
+}
+
+.torneos-card h2 {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  color: var(--color-ink-900, #0f1c15);
+}
+
+.torneos-card-copy {
+  margin: 0 0 20px;
+  color: var(--color-ink-600, #4b5751);
+  font-size: 0.95rem;
+}
+
+.torneos-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.torneos-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.torneos-submit-btn {
+  background: var(--color-brand, #058046);
+  color: #ffffff;
+}
+
+.torneos-feedback {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.torneos-feedback.is-success {
+  background: rgba(5, 128, 70, 0.1);
+  color: #065f46;
+  border: 1px solid rgba(5, 128, 70, 0.25);
+}
+
+.torneos-feedback.is-error {
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+}
+
+@media (max-width: 640px) {
+  .torneos-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:host-context(.dark-theme) .torneos-hero h1,
+:host-context(.dark-theme) .torneos-card h2 {
+  color: #f0f5f2;
+}
+
+:host-context(.dark-theme) .torneos-lead,
+:host-context(.dark-theme) .torneos-card-copy {
+  color: #c2ccc7;
+}
+
+:host-context(.dark-theme) .soon-badge {
+  background: rgba(249, 115, 22, 0.22);
+  color: #fdba74;
+}
+
+:host-context(.dark-theme) .torneos-feedback.is-success {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+:host-context(.dark-theme) .torneos-feedback.is-error {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}

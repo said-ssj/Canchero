@@ -1,6 +1,5 @@
 package pe.canchero.backend.web.controller;
 
-import java.util.Base64;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,6 +16,12 @@ import org.springframework.http.ResponseEntity;
 public class PlayerProfileController {
     private final JdbcTemplate jdbc;
 
+    private pe.canchero.backend.service.files.SecureFileService files;
+    @org.springframework.beans.factory.annotation.Autowired
+    public PlayerProfileController(JdbcTemplate jdbc, org.springframework.beans.factory.ObjectProvider<pe.canchero.backend.service.files.SecureFileService> provider) {
+        this(jdbc);
+        this.files = provider.getIfAvailable();
+    }
     public PlayerProfileController(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
@@ -59,14 +64,13 @@ public class PlayerProfileController {
             if (foto.startsWith("https://") || foto.startsWith("http://")) {
                 if (foto.length() > 500) throw invalid();
             } else {
-                String prefix = "data:image/jpeg;base64,";
-                if (!foto.startsWith(prefix) || foto.length() > 150_000) throw invalid();
-                try {
-                    byte[] bytes = Base64.getDecoder().decode(foto.substring(prefix.length()));
-                    if (bytes.length < 4 || bytes[0] != (byte) 0xff || bytes[1] != (byte) 0xd8
-                            || bytes[2] != (byte) 0xff) throw invalid();
-                } catch (IllegalArgumentException ex) {
-                    throw invalid();
+                String previous = profile(user).foto();
+                if (!foto.equals(previous)) {
+                    if (files == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "La revisión de imágenes no está disponible");
+                    try { foto = files.sanitizeInlineImage(foto); }
+                    catch (pe.canchero.backend.service.files.FileDomainModels.FileRejectionException ex) {
+                        throw new ResponseStatusException(ex.status(), ex.getMessage());
+                    }
                 }
             }
         }

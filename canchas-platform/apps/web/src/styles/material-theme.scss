@@ -1,0 +1,115 @@
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$green-palette,
+        tertiary: mat.$orange-palette,
+        theme-type: light,
+      ),
+      typography: 'Plus Jakarta Sans',
+      density: 0,
+    )
+  );
+  @include mat.theme-overrides(
+    (
+      primary: #27802d,
+      on-primary: #ffffff,
+      primary-container: #dcfce7,
+      on-primary-container: #14532d,
+      tertiary: #f5821f,
+      on-tertiary: #ffffff,
+      tertiary-container: #ffedd5,
+      on-tertiary-container: #9a3412,
+      error: #b91c1c,
+      on-error: #ffffff,
+      surface: #ffffff,
+      background: #f5f7f9,
+      on-surface: #191919,
+      on-surface-variant: #626a72,
+      on-background: #191919,
+      outline: #dfe3e8,
+      outline-variant: #e2e8f0,
+      surface-container-lowest: #ffffff,
+      surface-container-low: #f8fafc,
+      surface-container: #f5f6f7,
+      surface-container-high: #eef1f4,
+      surface-container-highest: #e2e8f0,
+    )
+  );
+
+  --mat-button-filled-container-shape: 6px;
+  --mat-button-outlined-container-shape: 6px;
+  --mat-button-text-container-shape: 6px;
+  --mat-form-field-outlined-container-shape: 6px;
+  --mat-card-outlined-container-shape: 8px;
+  --mat-dialog-container-shape: 8px;
+  --mat-snack-bar-container-color: #191919;
+  --mat-snack-bar-supporting-text-color: #ffffff;
+  --mat-snack-bar-button-color: #4ade80;
+}
+
+:root.dark-theme,
+body.dark-theme {
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$green-palette,
+        tertiary: mat.$orange-palette,
+        theme-type: dark,
+      ),
+    )
+  );
+  @include mat.theme-overrides(
+    (
+      primary: #4ade80,
+      on-primary: #052e16,
+      primary-container: #16301a,
+      on-primary-container: #bbf7d0,
+      tertiary: #fb923c,
+      on-tertiary: #431407,
+      tertiary-container: #3d2812,
+      on-tertiary-container: #fed7aa,
+      error: #f87171,
+      on-error: #450a0a,
+      surface: #212121,
+      background: #151515,
+      on-surface: #f1f5f9,
+      on-surface-variant: #b4bcc6,
+      on-background: #f1f5f9,
+      outline: #3a3a3a,
+      outline-variant: #2e2e2e,
+      surface-container-lowest: #151515,
+      surface-container-low: #1b1b1b,
+      surface-container: #212121,
+      surface-container-high: #262626,
+      surface-container-highest: #2e2e2e,
+      inverse-surface: #f1f5f9,
+      inverse-on-surface: #212121,
+    )
+  );
+
+  --mat-dialog-container-color: #212121;
+  --mat-dialog-subhead-color: #f1f5f9;
+  --mat-dialog-supporting-text-color: #cbd5e1;
+  --mat-menu-container-color: #212121;
+  --mat-menu-item-label-text-color: #f1f5f9;
+  --mat-menu-item-icon-color: #cbd5e1;
+  --mat-tooltip-container-color: #2e2e2e;
+  --mat-tooltip-supporting-text-color: #f1f5f9;
+  --mat-snack-bar-container-color: #262626;
+  --mat-snack-bar-supporting-text-color: #f1f5f9;
+  --mat-snack-bar-button-color: #4ade80;
+  --mat-checkbox-unselected-icon-color: #94a3b8;
+  --mat-checkbox-selected-icon-color: #4ade80;
+  --mat-checkbox-selected-checkmark-color: #052e16;
+  --mat-radio-unselected-icon-color: #94a3b8;
+  --mat-radio-selected-icon-color: #4ade80;
+  --mat-slide-toggle-selected-track-color: #4ade80;
+  --mat-slide-toggle-selected-handle-color: #052e16;
+}
+
+.cn-snackbar .mdc-snackbar__surface {
+  border-radius: 6px;
+}

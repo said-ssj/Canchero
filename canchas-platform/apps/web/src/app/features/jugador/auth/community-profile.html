@@ -774,13 +774,98 @@
                     }
                   </div>
                 }
+                @if (draftAttachments().length) {
+                  <div class="draft-attachments-list" aria-label="Archivos por adjuntar">
+                    @for (draft of draftAttachments(); track draft.key) {
+                      <div
+                        class="draft-attachment-card"
+                        [class.is-error]="
+                          draft.handle?.status() === 'rejected' ||
+                          draft.handle?.status() === 'error'
+                        "
+                      >
+                        @if (draft.isImage && draft.previewUrl) {
+                          <img
+                            [src]="draft.previewUrl"
+                            [alt]="draft.altText || draft.fileName"
+                            class="draft-attachment-thumb"
+                          />
+                        } @else {
+                          <div class="draft-attachment-doc-badge">
+                            <span class="material-symbols-outlined" aria-hidden="true"
+                              >description</span
+                            >
+                            <span>{{ draft.extension.toUpperCase() || 'ARCHIVO' }}</span>
+                          </div>
+                        }
+                        <div class="draft-attachment-meta">
+                          <div class="draft-attachment-head">
+                            <strong class="draft-attachment-name">{{ draft.fileName }}</strong>
+                            <small class="muted">{{ formatAttachmentSize(draft.sizeBytes) }}</small>
+                          </div>
+                          @if (
+                            draft.handle?.status() === 'validating' ||
+                            draft.handle?.status() === 'uploading' ||
+                            draft.handle?.status() === 'scanning'
+                          ) {
+                            <mat-progress-bar
+                              mode="determinate"
+                              [value]="draft.handle?.progress() ?? 0"
+                            ></mat-progress-bar>
+                            <small class="draft-status-text">
+                              {{
+                                draft.handle?.status() === 'scanning'
+                                  ? 'Verificando archivo…'
+                                  : 'Subiendo (' + (draft.handle?.progress() ?? 0) + '%)…'
+                              }}
+                            </small>
+                          } @else if (
+                            draft.handle?.status() === 'rejected' ||
+                            draft.handle?.status() === 'error'
+                          ) {
+                            <small class="draft-error-text">{{
+                              draft.handle?.error() || 'No se pudo validar el archivo'
+                            }}</small>
+                          } @else {
+                            <input
+                              type="text"
+                              class="draft-alt-input"
+                              maxlength="200"
+                              [value]="draft.altText"
+                              (input)="
+                                updateAttachmentAltText(
+                                  draft.key,
+                                  $any($event.target).value,
+                                  'composer'
+                                )
+                              "
+                              [attr.aria-label]="'Texto alternativo para ' + draft.fileName"
+                              placeholder="Texto alternativo (opcional)"
+                            />
+                          }
+                        </div>
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="draft-remove-btn"
+                          [disabled]="busy()"
+                          (click)="removeDraftAttachment(draft.key, 'composer')"
+                          matTooltip="Quitar archivo"
+                          aria-label="Quitar archivo"
+                        >
+                          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                        </button>
+                      </div>
+                    }
+                  </div>
+                }
                 <input
                   #postPhotoInput
                   type="file"
                   hidden
                   multiple
-                  accept="image/jpeg,image/png,image/webp"
-                  (change)="selectPhotos(postPhotoInput)"
+                  accept=".jpg,.jpeg,.png,.webp,.pdf,.docx"
+                  (change)="selectPostAttachments(postPhotoInput, 'composer')"
                 />
                 <div class="composer-tools-row">
                   <div class="composer-left-tools">
@@ -789,13 +874,13 @@
                       mat-stroked-button
                       class="btn outline composer-gallery-btn"
                       type="button"
-                      [disabled]="reading() || busy() || draftPhotos().length >= 4"
+                      [disabled]="
+                        reading() || busy() || totalDraftAttachmentCount() >= maxPostAttachments
+                      "
                       (click)="postPhotoInput.click()"
                     >
-                      <span class="material-symbols-outlined" aria-hidden="true"
-                        >photo_library</span
-                      >
-                      {{ reading() ? 'Preparando…' : 'Galería' }}
+                      <span class="material-symbols-outlined" aria-hidden="true">attach_file</span>
+                      Adjuntar ({{ totalDraftAttachmentCount() }}/{{ maxPostAttachments }})
                     </button>
                   </div>
                 </div>
@@ -804,10 +889,21 @@
                     mat-flat-button
                     class="btn primary composer-submit-btn"
                     type="submit"
-                    [disabled]="busy() || reading() || (!text.trim() && !draftPhotos().length)"
+                    [disabled]="
+                      busy() ||
+                      reading() ||
+                      hasUploadingDrafts() ||
+                      (!text.trim() && !draftPhotos().length && !cleanDraftAttachmentCount())
+                    "
                   >
                     <span class="material-symbols-outlined" aria-hidden="true">send</span>
-                    {{ busy() ? 'Publicando…' : 'Publicar' }}
+                    {{
+                      busy()
+                        ? 'Publicando…'
+                        : hasUploadingDrafts()
+                          ? 'Subiendo adjuntos…'
+                          : 'Publicar'
+                    }}
                   </button>
                 </div>
               </form>
@@ -844,6 +940,9 @@
                       [attr.datetime]="post.createdAt"
                     >
                       {{ formatRelativeDate(post.createdAt) }}
+                      @if (post.updatedAt) {
+                        · Editada
+                      }
                     </time>
                   </div>
                 </div>
@@ -868,6 +967,10 @@
                       <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
                     </button>
                     <mat-menu #postActionMenu="matMenu" xPosition="before">
+                      <button mat-menu-item type="button" (click)="startEditPost(post)">
+                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                        <span>Editar publicación</span>
+                      </button>
                       <button
                         mat-menu-item
                         type="button"
@@ -883,13 +986,186 @@
                   }
                 </div>
               </div>
-              <p class="post-text">{{ post.text }}</p>
-              @if (post.photos.length) {
-                <div class="post-photos">
-                  @for (photo of post.photos; track $index) {
-                    <img [src]="photo" alt="Foto de la publicación" loading="lazy" />
+              @if (editingPostId() === post.id) {
+                <div class="post-edit-box">
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="cn-field cn-field-textarea w-full"
+                  >
+                    <mat-label>Editar texto</mat-label>
+                    <textarea
+                      matInput
+                      rows="3"
+                      maxlength="2000"
+                      [value]="editingPostText()"
+                      (input)="editingPostText.set($any($event.target).value)"
+                      aria-label="Editar texto de publicación"
+                    ></textarea>
+                  </mat-form-field>
+                  @if (editingPostAttachments().length) {
+                    <div class="draft-attachments-list">
+                      @for (item of editingPostAttachments(); track item.key) {
+                        <div class="draft-attachment-card">
+                          @if (item.isImage && item.previewUrl) {
+                            <img
+                              [src]="item.previewUrl"
+                              [alt]="item.altText || item.fileName"
+                              class="draft-attachment-thumb"
+                            />
+                          } @else {
+                            <div class="draft-attachment-doc-badge">
+                              <span class="material-symbols-outlined" aria-hidden="true"
+                                >description</span
+                              >
+                              <span>{{ item.extension.toUpperCase() || 'ARCHIVO' }}</span>
+                            </div>
+                          }
+                          <div class="draft-attachment-meta">
+                            <div class="draft-attachment-head">
+                              <strong class="draft-attachment-name">{{ item.fileName }}</strong>
+                              <small class="muted">{{
+                                formatAttachmentSize(item.sizeBytes)
+                              }}</small>
+                            </div>
+                            <input
+                              type="text"
+                              class="draft-alt-input"
+                              maxlength="200"
+                              [value]="item.altText"
+                              (input)="
+                                updateAttachmentAltText(item.key, $any($event.target).value, 'edit')
+                              "
+                              [attr.aria-label]="'Texto alternativo para ' + item.fileName"
+                              placeholder="Texto alternativo (opcional)"
+                            />
+                          </div>
+                          <button
+                            mat-icon-button
+                            type="button"
+                            class="draft-remove-btn"
+                            [disabled]="editPostBusy()"
+                            (click)="removeDraftAttachment(item.key, 'edit')"
+                            aria-label="Quitar archivo"
+                          >
+                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                          </button>
+                        </div>
+                      }
+                    </div>
                   }
+                  <input
+                    #editPostFileInput
+                    type="file"
+                    hidden
+                    multiple
+                    accept=".jpg,.jpeg,.png,.webp,.pdf,.docx"
+                    (change)="selectPostAttachments(editPostFileInput, 'edit', post)"
+                  />
+                  <div class="post-edit-actions">
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [disabled]="
+                        editPostBusy() ||
+                        post.photos.length + editingPostAttachments().length >= maxPostAttachments
+                      "
+                      (click)="editPostFileInput.click()"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">attach_file</span>
+                      Adjuntar ({{ post.photos.length + editingPostAttachments().length }}/{{
+                        maxPostAttachments
+                      }})
+                    </button>
+                    <div class="post-edit-save-group">
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        [disabled]="editPostBusy()"
+                        (click)="cancelEditPost()"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        mat-flat-button
+                        type="button"
+                        class="btn primary"
+                        [disabled]="editPostBusy() || hasUploadingEditAttachments()"
+                        (click)="saveEditPost(post)"
+                      >
+                        {{ editPostBusy() ? 'Guardando…' : 'Guardar cambios' }}
+                      </button>
+                    </div>
+                  </div>
                 </div>
+              } @else {
+                @if (post.text) {
+                  <p class="post-text">{{ post.text }}</p>
+                }
+                @if (post.attachments?.length) {
+                  <div class="post-attachments-media">
+                    @for (att of post.attachments!; track att.id) {
+                      @if (att.image) {
+                        <figure class="post-attachment-figure">
+                          <picture>
+                            @if (att.webpSrcSet) {
+                              <source
+                                type="image/webp"
+                                [attr.srcset]="resolveAttachmentSrcSet(att.webpSrcSet)"
+                                sizes="(max-width: 768px) 100vw, 680px"
+                              />
+                            }
+                            <img
+                              [src]="resolveAttachmentUrl(att.url)"
+                              [attr.srcset]="resolveAttachmentSrcSet(att.srcSet)"
+                              sizes="(max-width: 768px) 100vw, 680px"
+                              [alt]="att.altText || 'Imagen adjunta en la publicación'"
+                              [attr.width]="att.widthPx"
+                              [attr.height]="att.heightPx"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </picture>
+                          @if (att.altText) {
+                            <figcaption class="post-attachment-caption">
+                              {{ att.altText }}
+                            </figcaption>
+                          }
+                        </figure>
+                      } @else {
+                        <a
+                          class="post-attachment-doc"
+                          [href]="resolveAttachmentUrl(att.downloadUrl || att.url)"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span class="material-symbols-outlined doc-icon" aria-hidden="true"
+                            >description</span
+                          >
+                          <div class="doc-info">
+                            <strong>{{
+                              att.altText || 'Documento ' + att.extension.toUpperCase()
+                            }}</strong>
+                            <small class="muted"
+                              >{{ att.extension.toUpperCase() }} ·
+                              {{ formatAttachmentSize(att.sizeBytes) }}</small
+                            >
+                          </div>
+                          <span class="material-symbols-outlined doc-dl" aria-hidden="true"
+                            >download</span
+                          >
+                        </a>
+                      }
+                    }
+                  </div>
+                }
+                @if (post.photos.length) {
+                  <div class="post-photos">
+                    @for (photo of post.photos; track $index) {
+                      <img [src]="photo" alt="Foto de la publicación" loading="lazy" />
+                    }
+                  </div>
+                }
               }
               <!-- BOTONES DE INTERACCIÓN (ME GUSTA, COMENTAR, COMPARTIR) -->
               <div class="post-interactions">
@@ -1510,7 +1786,7 @@
                       <span
                         matIconSuffix
                         class="material-symbols-outlined locked-field-icon"
-                        title="Calculada automáticamente según tu historial de reservas"
+                        matTooltip="Calculada automáticamente según tu historial de reservas"
                         >lock</span
                       >
                     </mat-form-field>
@@ -1875,10 +2151,5 @@
         </div>
       </div>
     </div>
-  }
-
-  <!-- TOAST DE CONFIRMACIÓN -->
-  @if (shareToast()) {
-    <div class="profile-share-toast" role="status">{{ shareToast() }}</div>
   }
 </main>

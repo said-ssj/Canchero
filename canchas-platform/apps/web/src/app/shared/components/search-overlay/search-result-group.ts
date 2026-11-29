@@ -1,11 +1,11 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
 
 @Component({
   selector: 'app-search-result-group',
   standalone: true,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule, MatButtonModule],
   template: `
     <div class="search-group">
       <!-- Encabezado de la categoría -->
@@ -24,7 +24,7 @@ import { MatIconModule } from '@angular/material/icon';
 
       <!-- Footer opcional de "Ver todos" -->
       @if (footerLabel) {
-        <button type="button" class="group-footer-btn" (click)="footerClick.emit()">
+        <button mat-button type="button" class="group-footer-btn" (click)="footerClick.emit()">
           <span>{{ footerLabel }}</span>
           <span class="material-symbols-outlined icon-arrow">arrow_forward</span>
         </button>

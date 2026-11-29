@@ -12,19 +12,25 @@
     <h2>No hay una sede disponible para esta cuenta</h2>
     <p>Revisa tus sedes o vuelve a consultar el catálogo.</p>
   }
-  <div class="row" style="gap: 8px; justify-content: center; margin-top: 12px;">
+  <div class="row" style="gap: 8px; justify-content: center; margin-top: 12px">
     @if (!context.ownerId()) {
-      <a class="btn primary" routerLink="/login">
+      <a mat-flat-button class="btn primary" routerLink="/login">
         <span class="material-symbols-outlined icon" aria-hidden="true">login</span>
         <span>Ingresar con mi cuenta</span>
       </a>
     } @else {
-      <a class="btn primary" routerLink="/admin/sedes">
+      <a mat-flat-button class="btn primary" routerLink="/admin/sedes">
         <span class="material-symbols-outlined icon" aria-hidden="true">stadium</span>
         <span>Ir a Mis sedes</span>
       </a>
     }
-    <button class="btn" type="button" [disabled]="context.loading()" (click)="db.refreshCatalogo()">
+    <button
+      mat-stroked-button
+      class="btn"
+      type="button"
+      [disabled]="context.loading()"
+      (click)="db.refreshCatalogo()"
+    >
       <span class="material-symbols-outlined icon" aria-hidden="true">refresh</span>
       <span>Volver a consultar</span>
     </button>

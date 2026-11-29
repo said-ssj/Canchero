@@ -16,6 +16,7 @@ public final class TenantPermissions {
     public boolean has(AuthUserDto user, int venueId, String permission) {
         if (user == null) return false;
         if (scopedSchemaReady()) {
+            if (!user.localOwnerPreview() && OwnerApprovalPolicy.unapprovedStoredOwner(jdbc, uuid(user))) return false;
             return Boolean.TRUE.equals(jdbc.queryForObject(
                     "select public.tiene_permiso_sede(?, ?, ?)", Boolean.class, uuid(user), venueId, permission));
         } else {
@@ -39,9 +40,11 @@ public final class TenantPermissions {
     public List<Integer> venues(AuthUserDto user, String permission) {
         if (user == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         if (scopedSchemaReady()) {
+            if (!user.localOwnerPreview() && OwnerApprovalPolicy.unapprovedStoredOwner(jdbc, uuid(user))) return List.of();
             return jdbc.queryForList("select id_sede from sede where estado='A' and public.tiene_permiso_sede(?,id_sede,?) order by id_sede",
                     Integer.class, uuid(user), permission);
         } else {
+            if (!Roles.isOwner(user.rol()) && !Roles.isSuperAdmin(user.rol())) return List.of();
             return jdbc.queryForList("select id_sede from sede where estado='A' and (? or id_dueno=?) order by id_sede",
                     Integer.class, Roles.isSuperAdmin(user.rol()), legacyId(user));
         }

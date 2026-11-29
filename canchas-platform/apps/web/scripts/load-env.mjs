@@ -125,7 +125,52 @@ if (apiUrl) {
   }
 }
 
+function sanitizePublicEmail(raw) {
+  const clean = String(raw || '').trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean) ? clean : '';
+}
+
+function sanitizeWhatsappDigits(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (/^9\d{8}$/.test(digits)) return `51${digits}`;
+  return /^\d{9,15}$/.test(digits) ? digits : '';
+}
+
+function sanitizeHttpsUrl(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  try {
+    const parsed = new URL(clean);
+    return parsed.protocol === 'https:' ? parsed.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+const contactEmail = sanitizePublicEmail(
+  value(process.env.PUBLIC_CONTACT_EMAIL, process.env.VITE_PUBLIC_CONTACT_EMAIL, fileValues.PUBLIC_CONTACT_EMAIL, fileValues.VITE_PUBLIC_CONTACT_EMAIL),
+);
+const contactWhatsapp = sanitizeWhatsappDigits(
+  value(process.env.PUBLIC_CONTACT_WHATSAPP, process.env.VITE_PUBLIC_CONTACT_WHATSAPP, fileValues.PUBLIC_CONTACT_WHATSAPP, fileValues.VITE_PUBLIC_CONTACT_WHATSAPP),
+);
+const contactAddress =
+  value(process.env.PUBLIC_CONTACT_ADDRESS, process.env.VITE_PUBLIC_CONTACT_ADDRESS, fileValues.PUBLIC_CONTACT_ADDRESS, fileValues.VITE_PUBLIC_CONTACT_ADDRESS) ||
+  'Lima, Perú';
+const socialInstagram = sanitizeHttpsUrl(
+  value(process.env.PUBLIC_SOCIAL_INSTAGRAM, process.env.VITE_PUBLIC_SOCIAL_INSTAGRAM, fileValues.PUBLIC_SOCIAL_INSTAGRAM, fileValues.VITE_PUBLIC_SOCIAL_INSTAGRAM),
+);
+const socialFacebook = sanitizeHttpsUrl(
+  value(process.env.PUBLIC_SOCIAL_FACEBOOK, process.env.VITE_PUBLIC_SOCIAL_FACEBOOK, fileValues.PUBLIC_SOCIAL_FACEBOOK, fileValues.VITE_PUBLIC_SOCIAL_FACEBOOK),
+);
+const socialTiktok = sanitizeHttpsUrl(
+  value(process.env.PUBLIC_SOCIAL_TIKTOK, process.env.VITE_PUBLIC_SOCIAL_TIKTOK, fileValues.PUBLIC_SOCIAL_TIKTOK, fileValues.VITE_PUBLIC_SOCIAL_TIKTOK),
+);
+
 const generated = {
+  localCatalogPreview: !cloudBuild
+    && value(process.env.CANCHERO_LOCAL_CATALOG_PREVIEW, fileValues.CANCHERO_LOCAL_CATALOG_PREVIEW) === 'true'
+    && ['development', 'test'].includes(value(process.env.APP_ENVIRONMENT, fileValues.APP_ENVIRONMENT) || 'development')
+    && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(apiUrl || 'http://localhost:8090/api').hostname),
   sentryEnabled: value(process.env.SENTRY_ENABLED, fileValues.SENTRY_ENABLED) === 'true',
   sentryFrontendDsn: value(process.env.SENTRY_FRONTEND_DSN, fileValues.SENTRY_FRONTEND_DSN) || '',
   appEnvironment: value(process.env.APP_ENVIRONMENT, fileValues.APP_ENVIRONMENT) || (cloudBuild ? 'production' : 'development'),
@@ -135,6 +180,14 @@ const generated = {
   anonKey,
   googleMapsApiKey: googleMapsApiKey || undefined,
   apiUrl: apiUrl ? apiUrl.replace(/\/+$/, '') : undefined,
+  contact: {
+    email: contactEmail,
+    whatsapp: contactWhatsapp,
+    address: contactAddress,
+    instagram: socialInstagram,
+    facebook: socialFacebook,
+    tiktok: socialTiktok,
+  },
 };
 
 writeFileSync(

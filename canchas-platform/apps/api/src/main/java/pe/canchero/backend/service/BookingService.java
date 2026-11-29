@@ -37,6 +37,7 @@ import pe.canchero.backend.web.dto.PublicPassResponse;
 import pe.canchero.backend.web.dto.QuoteRequest;
 import pe.canchero.backend.web.dto.QuoteResponse;
 import pe.canchero.backend.web.dto.RegisterRequest;
+import pe.canchero.backend.web.dto.ReviewEligibilityResponse;
 import pe.canchero.backend.web.dto.ReviewRequest;
 import pe.canchero.backend.web.dto.ReviewResponse;
 import pe.canchero.backend.web.dto.SaleDto;
@@ -50,7 +51,9 @@ import pe.canchero.backend.web.dto.VenueRequest;
 import pe.canchero.backend.web.dto.VenueResponse;
 import pe.canchero.backend.config.PasswordUtil;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import pe.canchero.backend.service.alerts.VenueAlertService;
 import java.math.BigDecimal;
 import java.sql.Array;
 import java.sql.Connection;
@@ -84,19 +87,45 @@ import java.util.stream.IntStream;
 @Service
 public class BookingService extends JdbcSupport {
 
+    private pe.canchero.backend.service.verification.PayoutProtectionService payoutProtection;
+    @Autowired(required = false)
+    void configurePayoutProtection(pe.canchero.backend.service.verification.PayoutProtectionService service) {
+        this.payoutProtection = service;
+    }
     private final VenueService venues;
     private final Clock clock;
+    private final VenueAlertService alerts;
+    private final boolean hasResenaSinteticaColumn;
     private final Map<Integer, ReentrantLock> courtLocks = new ConcurrentHashMap<>();
 
-    @Autowired
     public BookingService(JdbcTemplate jdbc, VenueService venues) {
-        this(jdbc, venues, Clock.system(LIMA_ZONE));
+        this(jdbc, venues, Clock.system(LIMA_ZONE), null);
     }
 
     public BookingService(JdbcTemplate jdbc, VenueService venues, Clock clock) {
+        this(jdbc, venues, clock, null);
+    }
+
+    @Autowired
+    public BookingService(JdbcTemplate jdbc, VenueService venues, ObjectProvider<VenueAlertService> alertsProvider) {
+        this(jdbc, venues, Clock.system(LIMA_ZONE), alertsProvider == null ? null : alertsProvider.getIfAvailable());
+    }
+
+    public BookingService(JdbcTemplate jdbc, VenueService venues, Clock clock, VenueAlertService alerts) {
         super(jdbc);
         this.venues = venues;
         this.clock = clock == null ? Clock.system(LIMA_ZONE) : clock;
+        this.alerts = alerts;
+        this.hasResenaSinteticaColumn = detectColumn("select es_sintetica from resena where 1 = 0");
+    }
+
+    private boolean detectColumn(String sql) {
+        try {
+            jdbc.queryForList(sql);
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
 
@@ -279,12 +308,18 @@ public class BookingService extends JdbcSupport {
 
     void applyVerifiedMercadoPago(int id, BigDecimal amount, String paymentId) {
         int status=reservationStatusId("confirm");
+        boolean holdEnabled = Boolean.TRUE.equals(jdbc.queryForObject(
+                "select to_regclass('public.retencion_pago_dueno') is not null", Boolean.class));
         jdbc.update("update reserva set id_estado_reserva=?,adelanto=?,saldo=0,codigo_pase=?,fecmod=now(),usmod='MERCADOPAGO',pcmod='API' where id_reserva=? and estado='A'",status,amount,"MP-"+id, id);
         jdbc.update("""
             insert into pago_reserva(id_reserva,id_metodo_pago,monto,fecha_pago,numero_operacion,
             es_adelanto,comision_plataforma,monto_neto_dueno,estado_liquidacion,estado,usucre,pccre)
-            values(?,?,?,now(),?,false,0,?,'aprobado','A','MERCADOPAGO','API')
-            """,id,metodoPagoId("Tarjeta"),amount,"MP:"+paymentId,amount);
+            values(?,?,?,now(),?,false,0,?,?,'A','MERCADOPAGO','API')
+            """,id,metodoPagoId("Tarjeta"),amount,"MP:"+paymentId,amount,holdEnabled?"retenido":"aprobado");
+        if (holdEnabled) {
+            (payoutProtection != null ? payoutProtection : new pe.canchero.backend.service.verification.PayoutProtectionService(jdbc))
+                    .registerHeldPayoutIfReady(id, amount, amount);
+        }
     }
 
     public Optional<BookingResponse> confirmBooking(int id, AuthUserDto authUser) {
@@ -330,6 +365,7 @@ public class BookingService extends JdbcSupport {
 
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 select r.id_usuario, r.id_cliente, s.id_dueno, s.id_sede, r.id_estado_reserva,
+                       r.id_cancha, r.fecha_reserva, r.hora_inicio, r.hora_fin, c.nombre_numero as cancha_nombre,
                        (select c2.id_usuario from cliente c2 where c2.id_cliente = r.id_cliente) as cliente_usuario_id
                 from reserva r
                 join cancha c on c.id_cancha = r.id_cancha
@@ -344,10 +380,22 @@ public class BookingService extends JdbcSupport {
         UUID reservaClienteId = (UUID) row.get("id_cliente");
         UUID clienteUsuarioId = (UUID) row.get("cliente_usuario_id");
         UUID duenoId = (UUID) row.get("id_dueno");
+        int sedeId = ((Number) row.get("id_sede")).intValue();
+        int courtId = ((Number) row.get("id_cancha")).intValue();
+        LocalDate fechaReserva = row.get("fecha_reserva") instanceof java.sql.Date d
+                ? d.toLocalDate()
+                : (row.get("fecha_reserva") instanceof LocalDate d ? d : null);
+        LocalTime horaInicio = row.get("hora_inicio") instanceof Time t
+                ? t.toLocalTime()
+                : (row.get("hora_inicio") instanceof LocalTime t ? t : null);
+        LocalTime horaFin = row.get("hora_fin") instanceof Time t
+                ? t.toLocalTime()
+                : (row.get("hora_fin") instanceof LocalTime t ? t : null);
+        String courtName = Objects.toString(row.get("cancha_nombre"), "Cancha");
 
         String rol = authUser.rol() == null ? "" : authUser.rol().trim().toLowerCase(Locale.ROOT);
         boolean isAdmin = Roles.isSuperAdmin(rol);
-        boolean isVenueOwner = new TenantPermissions(jdbc).has(authUser, ((Number) row.get("id_sede")).intValue(), "reserva.cancelar");
+        boolean isVenueOwner = new TenantPermissions(jdbc).has(authUser, sedeId, "reserva.cancelar");
         boolean isOwnerPlayer = authUuid.equals(reservaUsuarioId)
                 || authUuid.equals(reservaClienteId)
                 || (clienteUsuarioId != null && authUuid.equals(clienteUsuarioId));
@@ -362,7 +410,16 @@ public class BookingService extends JdbcSupport {
             return getBookingById(id);
         }
 
-        return updateBookingStatus(id, cancelStatusId);
+        Optional<BookingResponse> result = updateBookingStatus(id, cancelStatusId);
+        if (result.isPresent() && alerts != null) {
+            alerts.notifySlotFreed(sedeId, courtId, fechaReserva, horaInicio, horaFin, courtName, authUuid);
+            if (!isOwnerPlayer) {
+                UUID playerUserId = reservaUsuarioId != null ? reservaUsuarioId : clienteUsuarioId;
+                alerts.notifyBookingChangedByVenue(
+                        sedeId, playerUserId, "Reserva cancelada", fechaReserva, horaInicio, horaFin, courtName);
+            }
+        }
+        return result;
     }
 
     public List<BookingResponse> listMyBookings(AuthUserDto authUser) {
@@ -419,7 +476,9 @@ public class BookingService extends JdbcSupport {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debes iniciar sesión para reprogramar una reserva.");
         }
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                select r.id_cancha, s.id_dueno
+                select r.id_cancha, s.id_dueno, s.id_sede, c.nombre_numero as cancha_nombre,
+                       r.fecha_reserva, r.hora_inicio, r.hora_fin, r.id_usuario,
+                       (select c2.id_usuario from cliente c2 where c2.id_cliente = r.id_cliente) as cliente_usuario_id
                 from reserva r
                 join cancha c on c.id_cancha = r.id_cancha
                 join sede s on s.id_sede = c.id_sede
@@ -430,7 +489,23 @@ public class BookingService extends JdbcSupport {
         }
         requireBookingPermission(id, authUser, "reserva.gestionar");
 
-        int courtId = ((Number) rows.get(0).get("id_cancha")).intValue();
+        Map<String, Object> oldRow = rows.get(0);
+        int courtId = ((Number) oldRow.get("id_cancha")).intValue();
+        int sedeId = ((Number) oldRow.get("id_sede")).intValue();
+        String courtName = Objects.toString(oldRow.get("cancha_nombre"), "Cancha");
+        LocalDate oldFecha = oldRow.get("fecha_reserva") instanceof java.sql.Date d
+                ? d.toLocalDate()
+                : (oldRow.get("fecha_reserva") instanceof LocalDate d ? d : null);
+        LocalTime oldStart = oldRow.get("hora_inicio") instanceof Time t
+                ? t.toLocalTime()
+                : (oldRow.get("hora_inicio") instanceof LocalTime t ? t : null);
+        LocalTime oldEnd = oldRow.get("hora_fin") instanceof Time t
+                ? t.toLocalTime()
+                : (oldRow.get("hora_fin") instanceof LocalTime t ? t : null);
+        UUID playerUserId = oldRow.get("id_usuario") instanceof UUID u
+                ? u
+                : (oldRow.get("cliente_usuario_id") instanceof UUID cu ? cu : null);
+
         LocalDate fecha = parseDate(rawFecha);
         NormalizedSlotRange slotRange = resolveAndValidateSlotRange(rawHorario, null);
         ReentrantLock courtLock = courtLocks.computeIfAbsent(courtId, k -> new ReentrantLock());
@@ -454,6 +529,15 @@ public class BookingService extends JdbcSupport {
                     where id_reserva = ? and estado = 'A'
                     """, fecha, slotRange.startTime(), slotRange.endTime(),
                     BigDecimal.valueOf(quote.total()), BigDecimal.valueOf(quote.total()), id);
+            if (alerts != null) {
+                if (oldFecha != null && (!oldFecha.equals(fecha) || !Objects.equals(oldStart, slotRange.startTime()))) {
+                    alerts.notifySlotFreed(sedeId, courtId, oldFecha, oldStart, oldEnd, courtName, null);
+                }
+                if (playerUserId != null) {
+                    alerts.notifyBookingChangedByVenue(
+                            sedeId, playerUserId, "Reserva reprogramada", fecha, slotRange.startTime(), slotRange.endTime(), courtName);
+                }
+            }
             return getBookingById(id);
         } finally {
             releaseCourtLockAfterTransaction(courtLock);
@@ -1042,29 +1126,40 @@ public class BookingService extends JdbcSupport {
 
     public List<ReviewResponse> listReviewsBySede(int sedeId) {
         try {
+            String nonSyntheticClause = hasResenaSinteticaColumn ? " and not coalesce(res.es_sintetica, false)" : "";
             return jdbc.query("""
-                            select res.id_resena, res.id_sede,
+                            select res.id_resena, res.id_sede, res.id_reserva,
                                    coalesce(trim(coalesce(c.nombres, '') || ' ' || coalesce(c.apellidos, '')), 'Cliente') as cliente_nombre,
                                    res.puntuacion, res.comentario, res.fecha_creacion,
-                                   ca.id_cancha, ca.nombre_numero as cancha_nombre
+                                   ca.id_cancha, ca.nombre_numero as cancha_nombre,
+                                   er.nombre as booking_status
                             from resena res
                             join cliente c on c.id_cliente = res.id_cliente
                             left join reserva r on r.id_reserva = res.id_reserva
+                            left join estado_reserva er on er.id_estado_reserva = r.id_estado_reserva
                             left join cancha ca on ca.id_cancha = r.id_cancha
-                            where res.id_sede = ? and res.estado = 'A'
-                            order by res.fecha_creacion desc
+                            where res.id_sede = ? and res.estado = 'A'"""
+                            + nonSyntheticClause
+                            + """
+                             order by res.fecha_creacion desc
                             """,
-                    (rs, rowNum) -> new ReviewResponse(
-                            String.valueOf(rs.getInt("id_resena")),
-                            String.valueOf(rs.getInt("id_sede")),
-                            rs.getString("cliente_nombre"),
-                            rs.getInt("puntuacion"),
-                            rs.getString("comentario"),
-                            rs.getObject("fecha_creacion", LocalDateTime.class) != null
-                                    ? rs.getObject("fecha_creacion", LocalDateTime.class).toString()
-                                    : null,
-                            rs.getObject("id_cancha") != null ? rs.getInt("id_cancha") : null,
-                            rs.getString("cancha_nombre")),
+                    (rs, rowNum) -> {
+                        boolean verified = rs.getObject("id_reserva") != null
+                                && "completada".equalsIgnoreCase(
+                                        rs.getString("booking_status") == null ? "" : rs.getString("booking_status").trim());
+                        return new ReviewResponse(
+                                String.valueOf(rs.getInt("id_resena")),
+                                String.valueOf(rs.getInt("id_sede")),
+                                rs.getString("cliente_nombre"),
+                                rs.getInt("puntuacion"),
+                                rs.getString("comentario"),
+                                rs.getObject("fecha_creacion", LocalDateTime.class) != null
+                                        ? rs.getObject("fecha_creacion", LocalDateTime.class).toString()
+                                        : null,
+                                rs.getObject("id_cancha") != null ? rs.getInt("id_cancha") : null,
+                                rs.getString("cancha_nombre"),
+                                verified);
+                    },
                     sedeId);
         } catch (Exception e) {
             return List.of();
@@ -1073,33 +1168,100 @@ public class BookingService extends JdbcSupport {
 
     public List<ReviewResponse> listReviewsByCourt(int canchaId) {
         try {
+            String nonSyntheticClause = hasResenaSinteticaColumn ? " and not coalesce(res.es_sintetica, false)" : "";
             return jdbc.query("""
-                            select res.id_resena, res.id_sede,
+                            select res.id_resena, res.id_sede, res.id_reserva,
                                    coalesce(trim(coalesce(c.nombres, '') || ' ' || coalesce(c.apellidos, '')), 'Cliente') as cliente_nombre,
                                    res.puntuacion, res.comentario, res.fecha_creacion,
-                                   ca.id_cancha, ca.nombre_numero as cancha_nombre
+                                   ca.id_cancha, ca.nombre_numero as cancha_nombre,
+                                   er.nombre as booking_status
                             from resena res
                             join cliente c on c.id_cliente = res.id_cliente
                             join reserva r on r.id_reserva = res.id_reserva
+                            join estado_reserva er on er.id_estado_reserva = r.id_estado_reserva
                             join cancha ca on ca.id_cancha = r.id_cancha
-                            where ca.id_cancha = ? and res.estado = 'A'
-                            order by res.fecha_creacion desc
+                            where ca.id_cancha = ? and res.estado = 'A'"""
+                            + nonSyntheticClause
+                            + """
+                             order by res.fecha_creacion desc
                             """,
-                    (rs, rowNum) -> new ReviewResponse(
-                            String.valueOf(rs.getInt("id_resena")),
-                            String.valueOf(rs.getInt("id_sede")),
-                            rs.getString("cliente_nombre"),
-                            rs.getInt("puntuacion"),
-                            rs.getString("comentario"),
-                            rs.getObject("fecha_creacion", LocalDateTime.class) != null
-                                    ? rs.getObject("fecha_creacion", LocalDateTime.class).toString()
-                                    : null,
-                            rs.getInt("id_cancha"),
-                            rs.getString("cancha_nombre")),
+                    (rs, rowNum) -> {
+                        boolean verified = rs.getObject("id_reserva") != null
+                                && "completada".equalsIgnoreCase(
+                                        rs.getString("booking_status") == null ? "" : rs.getString("booking_status").trim());
+                        return new ReviewResponse(
+                                String.valueOf(rs.getInt("id_resena")),
+                                String.valueOf(rs.getInt("id_sede")),
+                                rs.getString("cliente_nombre"),
+                                rs.getInt("puntuacion"),
+                                rs.getString("comentario"),
+                                rs.getObject("fecha_creacion", LocalDateTime.class) != null
+                                        ? rs.getObject("fecha_creacion", LocalDateTime.class).toString()
+                                        : null,
+                                rs.getInt("id_cancha"),
+                                rs.getString("cancha_nombre"),
+                                verified);
+                    },
                     canchaId);
         } catch (Exception e) {
             return List.of();
         }
+    }
+
+    public ReviewEligibilityResponse getReviewEligibility(int sedeId, AuthUserDto authUser) {
+        if (authUser == null || authUser.id() == null || authUser.id().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debes iniciar sesión para consultar elegibilidad");
+        }
+        UUID authUuid;
+        try {
+            authUuid = UUID.fromString(authUser.id().trim());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión de usuario inválida");
+        }
+
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                select r.id_reserva, r.fecha_reserva, r.hora_inicio, r.hora_fin,
+                       c.id_cancha, c.nombre_numero as cancha_nombre
+                from reserva r
+                join cancha c on c.id_cancha = r.id_cancha
+                join cliente cl on cl.id_cliente = r.id_cliente and cl.estado = 'A'
+                join estado_reserva er on er.id_estado_reserva = r.id_estado_reserva
+                where c.id_sede = ?
+                  and r.estado = 'A'
+                  and (r.id_usuario = ? or cl.id_usuario = ?)
+                  and lower(trim(er.nombre)) = 'completada'
+                  and not exists (
+                      select 1 from resena res where res.id_reserva = r.id_reserva and res.estado = 'A'
+                  )
+                order by r.fecha_reserva desc, r.hora_fin desc, r.id_reserva desc
+                """, sedeId, authUuid, authUuid);
+
+        LocalDateTime nowLima = LocalDateTime.now(clock);
+        List<ReviewEligibilityResponse.EligibleBookingDto> eligible = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            LocalDate matchDate = toLocalDate(row.get("fecha_reserva"));
+            LocalTime startTime = toLocalTime(row.get("hora_inicio"));
+            LocalTime endTime = toLocalTime(row.get("hora_fin"));
+            if (!hasMatchEnded(matchDate, startTime, endTime, nowLima)) {
+                continue;
+            }
+            String horario = (startTime != null ? startTime.toString().substring(0, 5) : "")
+                    + (endTime != null ? " - " + endTime.toString().substring(0, 5) : "");
+            eligible.add(new ReviewEligibilityResponse.EligibleBookingDto(
+                    String.valueOf(((Number) row.get("id_reserva")).intValue()),
+                    row.get("id_cancha") != null ? ((Number) row.get("id_cancha")).intValue() : null,
+                    row.get("cancha_nombre") != null ? row.get("cancha_nombre").toString() : null,
+                    matchDate != null ? matchDate.toString() : null,
+                    horario.isBlank() ? null : horario));
+        }
+
+        if (eligible.isEmpty()) {
+            return new ReviewEligibilityResponse(
+                    false,
+                    List.of(),
+                    "Solo puede calificar quien reservó y completó un partido en esta sede");
+        }
+        return new ReviewEligibilityResponse(true, eligible, null);
     }
 
     public Optional<ReviewResponse> createReview(ReviewRequest request) {
@@ -1149,6 +1311,7 @@ public class BookingService extends JdbcSupport {
 
             List<Map<String, Object>> reservaList = jdbc.queryForList("""
                     select r.id_reserva, r.id_cliente, r.id_usuario, cl.id_usuario as cliente_usuario_id,
+                           r.fecha_reserva, r.hora_inicio, r.hora_fin,
                            c.id_sede, er.nombre as estado_nombre
                     from reserva r
                     join cancha c on c.id_cancha = r.id_cancha
@@ -1180,6 +1343,13 @@ public class BookingService extends JdbcSupport {
             String lowerEstado = estadoNombre == null ? "" : estadoNombre.toLowerCase(Locale.ROOT);
             if (!"completada".equals(lowerEstado.trim())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solo reservas finalizadas pueden calificarse");
+            }
+
+            LocalDate matchDate = toLocalDate(r.get("fecha_reserva"));
+            LocalTime startTime = toLocalTime(r.get("hora_inicio"));
+            LocalTime endTime = toLocalTime(r.get("hora_fin"));
+            if (!hasMatchEnded(matchDate, startTime, endTime, LocalDateTime.now(clock))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solo puedes calificar una reserva después de haber jugado el partido");
             }
 
             Integer reviewExists = jdbc.queryForObject(
@@ -1223,6 +1393,31 @@ public class BookingService extends JdbcSupport {
         return listReviewsBySede(request.sedeId()).stream()
                 .filter(rev -> resenaIdStr == null || rev.id().equals(resenaIdStr))
                 .findFirst();
+    }
+
+    private static boolean hasMatchEnded(
+            LocalDate matchDate, LocalTime startTime, LocalTime endTime, LocalDateTime now) {
+        if (matchDate == null) {
+            return true;
+        }
+        LocalTime resolvedEnd = endTime != null ? endTime : LocalTime.of(23, 59);
+        LocalDate endDate = (startTime != null && endTime != null && !endTime.isAfter(startTime))
+                ? matchDate.plusDays(1)
+                : matchDate;
+        return !LocalDateTime.of(endDate, resolvedEnd).isAfter(now);
+    }
+
+    private static LocalDate toLocalDate(Object value) {
+        if (value instanceof LocalDate ld) return ld;
+        if (value instanceof java.sql.Date sqlDate) return sqlDate.toLocalDate();
+        if (value instanceof LocalDateTime ldt) return ldt.toLocalDate();
+        return value != null ? LocalDate.parse(value.toString().substring(0, 10)) : null;
+    }
+
+    private static LocalTime toLocalTime(Object value) {
+        if (value instanceof LocalTime lt) return lt;
+        if (value instanceof Time sqlTime) return sqlTime.toLocalTime();
+        return value != null ? LocalTime.parse(value.toString()) : null;
     }
 
     private String extractFirstName(String fullName) {

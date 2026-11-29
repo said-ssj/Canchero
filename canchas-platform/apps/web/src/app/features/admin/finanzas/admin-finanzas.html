@@ -83,17 +83,41 @@
         <span class="material-symbols-outlined icon" aria-hidden="true">filter_alt</span>
         Consultar periodo
       </button>
-      <button
-        mat-stroked-button
-        disableRipple
-        type="button"
-        class="btn"
-        [disabled]="facturablesFiltrados().length === 0"
-        (click)="exportarReporteFinanciero()"
-      >
-        <span class="material-symbols-outlined icon" aria-hidden="true">download</span>
-        Exportar CSV
-      </button>
+      <div class="csv-export-group">
+        <button
+          mat-stroked-button
+          disableRipple
+          type="button"
+          class="btn csv-export-main"
+          [disabled]="facturablesFiltrados().length === 0"
+          (click)="exportarReporteFinanciero()"
+        >
+          <span class="material-symbols-outlined icon" aria-hidden="true">download</span>
+          Exportar CSV
+        </button>
+        <button
+          mat-stroked-button
+          disableRipple
+          type="button"
+          class="btn csv-export-caret"
+          [disabled]="facturablesFiltrados().length === 0"
+          [matMenuTriggerFor]="finanzasCsvMenu"
+          aria-label="Opciones de formato CSV"
+          matTooltip="Formato de archivo CSV"
+        >
+          <span class="material-symbols-outlined icon" aria-hidden="true">expand_more</span>
+        </button>
+        <mat-menu #finanzasCsvMenu="matMenu" xPosition="before">
+          <button mat-menu-item type="button" (click)="exportarReporteFinanciero('comma')">
+            <span class="material-symbols-outlined" aria-hidden="true">table_view</span>
+            <span>CSV estándar (coma ,) — Excel Perú / Google Sheets</span>
+          </button>
+          <button mat-menu-item type="button" (click)="exportarReporteFinanciero('semicolon')">
+            <span class="material-symbols-outlined" aria-hidden="true">grid_on</span>
+            <span>CSV punto y coma (;) — Excel regional</span>
+          </button>
+        </mat-menu>
+      </div>
     </div>
 
     @if (periodError()) {
@@ -156,7 +180,7 @@
             type="button"
             class="btn"
             disabled
-            title="Devoluciones pendientes de integración"
+            matTooltip="Devoluciones pendientes de integración"
           >
             <span class="material-symbols-outlined icon" aria-hidden="true">undo</span>
             Revisar devolución
@@ -308,7 +332,7 @@
           type="button"
           class="btn"
           disabled
-          title="Liquidaciones pendientes de integración"
+          matTooltip="Liquidaciones pendientes de integración"
         >
           <span class="material-symbols-outlined icon" aria-hidden="true"
             >account_balance_wallet</span
@@ -521,7 +545,7 @@
                 type="button"
                 class="btn icon-only"
                 (click)="verDetalleFacturable(f.codigo)"
-                title="Ver detalle del cobro"
+                matTooltip="Ver detalle del cobro"
                 aria-label="Ver detalle del cobro"
               >
                 <span class="material-symbols-outlined icon" aria-hidden="true">receipt_long</span>
@@ -599,7 +623,7 @@
             type="button"
             class="btn icon-only"
             (click)="cerrarDetalleModal()"
-            title="Cerrar ventana"
+            matTooltip="Cerrar ventana"
             aria-label="Cerrar ventana"
           >
             <span class="material-symbols-outlined icon" aria-hidden="true">close</span>
@@ -680,7 +704,7 @@
             type="button"
             class="btn icon-only"
             (click)="cerrarRevisionDevolucion()"
-            title="Cerrar ventana"
+            matTooltip="Cerrar ventana"
             aria-label="Cerrar ventana"
           >
             <span class="material-symbols-outlined icon" aria-hidden="true">close</span>
@@ -758,7 +782,7 @@
             type="button"
             class="btn icon-only"
             (click)="cerrarDesgloseGeneral()"
-            title="Cerrar ventana"
+            matTooltip="Cerrar ventana"
             aria-label="Cerrar ventana"
           >
             <span class="material-symbols-outlined icon" aria-hidden="true">close</span>
@@ -817,7 +841,7 @@
             type="button"
             class="btn icon-only"
             (click)="cerrarColumnasAvanzadas()"
-            title="Cerrar ventana"
+            matTooltip="Cerrar ventana"
             aria-label="Cerrar ventana"
           >
             <span class="material-symbols-outlined icon" aria-hidden="true">close</span>
@@ -826,58 +850,27 @@
 
         <div class="dialog-body stack">
           <p class="small muted">Selecciona qué columnas deseas mostrar en la tabla:</p>
-          <label class="check"
-            ><input
-              type="checkbox"
-              [checked]="columnas().codigo"
-              (change)="toggleColumna('codigo')"
-            />
-            Código &amp; Fecha</label
-          >
-          <label class="check"
-            ><input
-              type="checkbox"
-              [checked]="columnas().cancha"
-              (change)="toggleColumna('cancha')"
-            />
-            Cancha / Servicio</label
-          >
-          <label class="check"
-            ><input
-              type="checkbox"
-              [checked]="columnas().metodo"
-              (change)="toggleColumna('metodo')"
-            />
-            Método de Cobro</label
-          >
-          <label class="check"
-            ><input
-              type="checkbox"
-              [checked]="columnas().monto"
-              (change)="toggleColumna('monto')"
-            />
-            Monto Bruto</label
-          >
-          <label class="check"
-            ><input
-              type="checkbox"
-              [checked]="columnas().comision"
-              (change)="toggleColumna('comision')"
-            />
-            Comisión registrada</label
-          >
-          <label class="check"
-            ><input type="checkbox" [checked]="columnas().neto" (change)="toggleColumna('neto')" />
-            Neto Sede</label
-          >
-          <label class="check"
-            ><input
-              type="checkbox"
-              [checked]="columnas().liquidado"
-              (change)="toggleColumna('liquidado')"
-            />
-            Estado de Liquidación</label
-          >
+          <mat-checkbox [checked]="columnas().codigo" (change)="toggleColumna('codigo')">
+            Código &amp; Fecha
+          </mat-checkbox>
+          <mat-checkbox [checked]="columnas().cancha" (change)="toggleColumna('cancha')">
+            Cancha / Servicio
+          </mat-checkbox>
+          <mat-checkbox [checked]="columnas().metodo" (change)="toggleColumna('metodo')">
+            Método de Cobro
+          </mat-checkbox>
+          <mat-checkbox [checked]="columnas().monto" (change)="toggleColumna('monto')">
+            Monto Bruto
+          </mat-checkbox>
+          <mat-checkbox [checked]="columnas().comision" (change)="toggleColumna('comision')">
+            Comisión registrada
+          </mat-checkbox>
+          <mat-checkbox [checked]="columnas().neto" (change)="toggleColumna('neto')">
+            Neto Sede
+          </mat-checkbox>
+          <mat-checkbox [checked]="columnas().liquidado" (change)="toggleColumna('liquidado')">
+            Estado de Liquidación
+          </mat-checkbox>
         </div>
 
         <div class="dialog-footer">

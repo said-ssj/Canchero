@@ -1,381 +1,237 @@
-<main class="registro-main-wrapper">
-  <div class="registro-card">
-    <div class="auth-header-group">
-      <div class="auth-icon-circle">
-        <span class="material-symbols-outlined icon icon-32" aria-hidden="true">sports_soccer</span>
+<main class="login-split-page registro-page">
+  <div class="login-split-wrapper">
+    <section class="login-brand-panel">
+      <!-- Decoración de fondo geométrica estilo campo deportivo -->
+      <div class="brand-panel-decor" aria-hidden="true">
+        <div class="decor-circle decor-circle-lg"></div>
+        <div class="decor-circle decor-circle-md"></div>
+        <div class="decor-court-arc"></div>
       </div>
-      <div class="auth-badge-pill">
-        <span class="material-symbols-outlined icon-14 icon" aria-hidden="true">lock</span>
-        <span>Registro de cuenta nueva</span>
-      </div>
-      <h1 class="auth-title">Crea tu cuenta</h1>
-      <p class="auth-subtitle">
-        Regístrate para reservar tu cancha en minutos o gestionar tu complejo deportivo.
-      </p>
-    </div>
 
-    <div class="role-switcher-bar">
-      <button
-        type="button"
-        class="role-pill-btn"
-        [class.active-green]="rol() === 'jugador'"
-        [attr.aria-pressed]="rol() === 'jugador'"
-        (click)="selectRol('jugador')"
-      >
-        <span class="material-symbols-outlined icon-18 icon" aria-hidden="true">sports_soccer</span>
-        <span>Soy Jugador</span>
-      </button>
-      <button
-        type="button"
-        class="role-pill-btn"
-        [class.active-orange]="rol() === 'dueno'"
-        [attr.aria-pressed]="rol() === 'dueno'"
-        (click)="selectRol('dueno')"
-      >
-        <span class="material-symbols-outlined icon-18 icon" aria-hidden="true">apartment</span>
-        <span>Soy Dueño de Cancha</span>
-      </button>
-    </div>
-
-    <p class="role-microtext">{{ roleText() }}</p>
-
-    <div class="auth-feedback-alert" [class.is-visible]="feedbackVisible()" role="alert">
-      <span class="material-symbols-outlined icon-20 icon" style="flex-shrink: 0" aria-hidden="true"
-        >error</span
-      >
-      <span>{{ feedbackText() }}</span>
-    </div>
-
-    <form novalidate (ngSubmit)="onSubmit()">
-      <div class="form-field-group">
-        <label class="form-field-label" for="input-nombre">Nombre Completo</label>
-        <div class="input-icon-wrap">
-          <span class="input-leading-icon">
-            <span class="material-symbols-outlined icon icon-20" aria-hidden="true">person</span>
-          </span>
-          <input
-            type="text"
-            id="input-nombre"
-            name="nombre"
-            class="auth-input"
-            placeholder="Ej. Mateo Ramírez"
-            [(ngModel)]="nombre"
-            autocomplete="name"
-          />
+      <!-- Header: Logo Canchero (Texto Plano - No Redirige) -->
+      <div class="brand-panel-header">
+        <a routerLink="/" class="login-back">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+          Regresar
+        </a>
+        <div class="login-brand-logo">
+          <div class="brand-icon">C</div>
+          <span class="brand-name">Canchero<span class="brand-badge">.MVP</span></span>
         </div>
       </div>
 
-      <div class="form-field-group">
-        <label class="form-field-label" for="input-email">Correo Electrónico</label>
-        <div class="input-icon-wrap">
-          <span class="input-leading-icon">
-            <span class="material-symbols-outlined icon icon-20" aria-hidden="true">mail</span>
+      <!-- Centro: Titulares y Valor -->
+      <div class="brand-panel-body">
+        <span class="brand-eyebrow">TU EQUIPO EMPIEZA CONTIGO</span>
+        <h2 class="brand-headline">
+          Crea tu cuenta. <br />
+          <span class="brand-headline-highlight">Nos vemos en la cancha.</span>
+        </h2>
+        <p class="brand-description">
+          Encuentra los mejores complejos deportivos cerca de ti. Compara horarios, tarifas y
+          asegura tu pichanga en minutos sin llamadas ni esperas.
+        </p>
+
+        <div class="brand-feature-tags">
+          <span class="feature-tag">
+            <span class="material-symbols-outlined icon-16" aria-hidden="true">sports_soccer</span>
+            Fútbol 5 al 11
           </span>
-          <input
-            type="email"
-            id="input-email"
-            name="email"
-            class="auth-input"
-            placeholder="ejemplo: mateo.ramirez@canchero.pe"
-            [(ngModel)]="email"
-            autocomplete="email"
-          />
+          <span class="feature-tag">
+            <span class="material-symbols-outlined icon-16" aria-hidden="true">bolt</span>
+            Disponibilidad de horarios
+          </span>
+          <span class="feature-tag">
+            <span class="material-symbols-outlined icon-16" aria-hidden="true">verified_user</span>
+            Pases QR para tu reserva
+          </span>
         </div>
       </div>
 
-      <div class="form-field-group">
-        <div
-          style="
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 0.4rem;
-          "
+      <!-- Footer: Cobertura -->
+      <div class="brand-panel-footer">
+        <span class="material-symbols-outlined icon-16" aria-hidden="true">location_on</span>
+        <span>Complejos deportivos, losas y sedes en todo el Perú.</span>
+      </div>
+    </section>
+
+    <section class="login-form-panel">
+      <div class="login-form-card">
+        <header class="form-header">
+          <app-theme-toggle class="theme-toggle" /><span class="form-eyebrow"
+            >EMPIEZA EN CANCHERO</span
+          >
+          <h1 class="form-title">Crea tu cuenta</h1>
+          <p class="form-subtitle">Reserva, encuentra jugadores y organiza tu próximo partido.</p>
+        </header>
+        <mat-button-toggle-group
+          class="role-switcher"
+          [value]="rol()"
+          (change)="selectRol($event.value)"
+          aria-label="Tipo de cuenta"
+          hideSingleSelectionIndicator
+          ><mat-button-toggle value="jugador"
+            ><mat-icon aria-hidden="true">sports_soccer</mat-icon> Soy jugador</mat-button-toggle
+          ><mat-button-toggle value="dueno"
+            ><mat-icon aria-hidden="true">apartment</mat-icon> Soy dueño</mat-button-toggle
+          ></mat-button-toggle-group
         >
-          <label class="form-field-label" for="input-telefono" style="margin-bottom: 0"
-            >Teléfono / WhatsApp (opcional)</label
-          >
-          <span style="font-size: 0.72rem; color: #94a3b8">Para confirmaciones y cuotas</span>
-        </div>
-        <div style="display: flex; gap: 8px">
-          <div class="phone-prefix-pill">
-            <span>🇵🇪</span>
-            <span>+51</span>
+        <p class="role-description">{{ roleText() }}</p>
+        @if (feedbackVisible()) {
+          <div class="auth-error-alert" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon><span>{{ feedbackText() }}</span>
           </div>
-          <div class="input-icon-wrap" style="flex: 1">
-            <span class="input-leading-icon">
-              <span class="material-symbols-outlined icon icon-20" aria-hidden="true">call</span>
-            </span>
-            <input
-              type="tel"
-              id="input-telefono"
-              name="telefono"
-              class="auth-input"
-              maxlength="9"
-              placeholder="987 654 321"
-              [(ngModel)]="telefono"
-              autocomplete="tel"
-            />
+        }
+        @if (submitting()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Creando cuenta" />
+        }
+        <form novalidate (ngSubmit)="onSubmit()" class="registration-form">
+          <div class="registration-fields">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="cn-field field-full"
+              ><mat-label>Nombre completo</mat-label
+              ><mat-icon matPrefix aria-hidden="true">person</mat-icon
+              ><input
+                matInput
+                type="text"
+                name="nombre"
+                [(ngModel)]="nombre"
+                autocomplete="name"
+                required
+            /></mat-form-field>
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="cn-field field-full"
+              ><mat-label>Correo electrónico</mat-label
+              ><mat-icon matPrefix aria-hidden="true">mail</mat-icon
+              ><input
+                matInput
+                type="email"
+                name="email"
+                [(ngModel)]="email"
+                autocomplete="email"
+                required
+            /></mat-form-field>
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="cn-field field-full"
+              ><mat-label>Celular (opcional)</mat-label
+              ><mat-icon matPrefix aria-hidden="true">call</mat-icon
+              ><input
+                matInput
+                type="tel"
+                name="telefono"
+                [(ngModel)]="telefono"
+                autocomplete="tel-national"
+                maxlength="9"
+            /></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field"
+              ><mat-label>Contraseña</mat-label
+              ><mat-icon matPrefix aria-hidden="true">lock</mat-icon
+              ><input
+                matInput
+                [type]="showPass() ? 'text' : 'password'"
+                name="password"
+                [(ngModel)]="password"
+                autocomplete="new-password"
+                required
+              /><button
+                mat-icon-button
+                matSuffix
+                type="button"
+                class="toggle-pwd-btn"
+                (click)="showPass.set(!showPass())"
+                [attr.aria-label]="showPass() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              >
+                <mat-icon aria-hidden="true">{{
+                  showPass() ? 'visibility_off' : 'visibility'
+                }}</mat-icon>
+              </button></mat-form-field
+            >
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field"
+              ><mat-label>Repite contraseña</mat-label
+              ><mat-icon matPrefix aria-hidden="true">lock</mat-icon
+              ><input
+                matInput
+                [type]="showPassConfirm() ? 'text' : 'password'"
+                name="passwordConfirm"
+                [(ngModel)]="passwordConfirm"
+                autocomplete="new-password"
+                required
+              /><button
+                mat-icon-button
+                matSuffix
+                type="button"
+                class="toggle-pwd-btn"
+                (click)="showPassConfirm.set(!showPassConfirm())"
+                [attr.aria-label]="showPassConfirm() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              >
+                <mat-icon aria-hidden="true">{{
+                  showPassConfirm() ? 'visibility_off' : 'visibility'
+                }}</mat-icon>
+              </button></mat-form-field
+            >
           </div>
-        </div>
-      </div>
-
-      <div class="venue-owner-box" id="seccion-dueno" [class.is-visible]="rol() === 'dueno'">
-        <div style="display: flex; align-items: center; gap: 8px">
-          <span
-            class="material-symbols-outlined icon icon-20"
-            style="color: var(--color-brand-orange)"
-            aria-hidden="true"
-            >stadium</span
-          >
-          <span
-            style="
-              font-size: 0.75rem;
-              font-weight: 800;
-              text-transform: uppercase;
-              color: var(--color-warning-700);
-              letter-spacing: 0.05em;
-            "
-          >
-            Datos de tu Establecimiento
-          </span>
-        </div>
-        <div>
-          <label class="form-field-label" for="input-sede">Nombre de tu Sede o Complejo</label>
-          <div class="input-icon-wrap">
-            <span class="input-leading-icon">
-              <span class="material-symbols-outlined icon icon-20" aria-hidden="true">store</span>
-            </span>
-            <input
-              type="text"
-              id="input-sede"
-              name="sede"
-              class="auth-input"
-              placeholder="Ej. Complejo Deportivo Los Próceres"
-              [(ngModel)]="sede"
-            />
+          <p class="password-hint">Usa al menos 8 caracteres, incluyendo letras y números.</p>
+          @if (rol() === 'dueno') {
+            <section class="owner-review-note" aria-label="Verificación de dueños">
+              <h2>
+                <mat-icon aria-hidden="true">verified_user</mat-icon> Tu sede, con verificación
+                previa
+              </h2>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field"
+                ><mat-label>Nombre del complejo</mat-label
+                ><mat-icon matPrefix aria-hidden="true">stadium</mat-icon
+                ><input matInput name="sede" [(ngModel)]="sede" required
+              /></mat-form-field>
+              <p>
+                Primero crearás tu cuenta de jugador. Después podrás presentar la documentación. El
+                panel de dueño se habilita tras la revisión del superadministrador.
+              </p>
+            </section>
+          }
+          <div class="registration-legal-links" aria-label="Documentos legales completos">
+            <a
+              mat-stroked-button
+              routerLink="/terminos"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Leer Términos y Condiciones completos en otra pestaña"
+              >Términos y Condiciones <mat-icon aria-hidden="true">open_in_new</mat-icon></a
+            >
+            <a
+              mat-stroked-button
+              routerLink="/privacidad"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Leer Política de Privacidad completa en otra pestaña"
+              >Política de Privacidad <mat-icon aria-hidden="true">open_in_new</mat-icon></a
+            >
           </div>
-        </div>
-        <p
-          style="
-            font-size: 0.75rem;
-            color: var(--color-warning-700);
-            margin: 0;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-          "
-        >
-          <span
-            class="material-symbols-outlined icon icon-16"
-            style="color: var(--color-brand-orange)"
-            aria-hidden="true"
-            >info</span
+          <p class="legal-reading-note">
+            Los documentos completos se abren en otra pestaña para conservar tu formulario.
+          </p>
+          <mat-checkbox name="terminos" [(ngModel)]="terminos" class="registration-terms"
+            >He leído y acepto los Términos y Condiciones y he sido informado de la Política de
+            Privacidad.</mat-checkbox
           >
-          Podrás configurar tus losas y tarifas en tu panel admin tras verificar tu cuenta.
+          <button mat-flat-button type="submit" class="btn-login-primary" [disabled]="submitting()">
+            {{ submitting() ? 'Creando tu cuenta…' : 'Crear mi cuenta'
+            }}<mat-icon aria-hidden="true">arrow_forward</mat-icon>
+          </button>
+        </form>
+        <p class="registration-signin">
+          ¿Ya tienes cuenta? <a routerLink="/login">Inicia sesión</a>
+        </p>
+        <p class="registration-security">
+          <mat-icon aria-hidden="true">lock</mat-icon> Tus datos se envían mediante una conexión
+          segura.
         </p>
       </div>
-
-      <div class="form-field-group">
-        <label class="form-field-label" for="input-pass">Contraseña</label>
-        <div class="input-icon-wrap">
-          <span class="input-leading-icon">
-            <span class="material-symbols-outlined icon icon-20" aria-hidden="true">lock</span>
-          </span>
-          <input
-            [type]="showPass() ? 'text' : 'password'"
-            id="input-pass"
-            name="password"
-            class="auth-input has-trailing-btn"
-            placeholder="••••••••••••"
-            [(ngModel)]="password"
-            autocomplete="new-password"
-          />
-          <button
-            type="button"
-            class="toggle-pwd-btn"
-            (click)="showPass.set(!showPass())"
-            aria-label="Mostrar contraseña"
-          >
-            <span class="material-symbols-outlined icon-20 icon" aria-hidden="true">{{
-              showPass() ? 'visibility_off' : 'visibility'
-            }}</span>
-          </button>
-        </div>
-        <span style="font-size: 0.72rem; color: #94a3b8; display: block; margin-top: 4px">
-          Mínimo 8 caracteres, al menos una letra y un número.
-        </span>
-      </div>
-
-      <div class="form-field-group">
-        <div
-          style="
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 0.4rem;
-          "
-        >
-          <label class="form-field-label" for="input-pass-confirm" style="margin-bottom: 0"
-            >Confirmar Contraseña</label
-          >
-          <span
-            [style.display]="passMatch() ? 'inline' : 'none'"
-            style="font-size: 0.72rem; font-weight: 700; color: var(--color-brand-green)"
-          >
-            ✓ Las contraseñas coinciden
-          </span>
-        </div>
-        <div class="input-icon-wrap">
-          <span class="input-leading-icon">
-            <span class="material-symbols-outlined icon icon-20" aria-hidden="true"
-              >verified_user</span
-            >
-          </span>
-          <input
-            [type]="showPassConfirm() ? 'text' : 'password'"
-            id="input-pass-confirm"
-            name="password_confirm"
-            class="auth-input has-trailing-btn"
-            placeholder="••••••••••••"
-            [(ngModel)]="passwordConfirm"
-            autocomplete="new-password"
-          />
-          <button
-            type="button"
-            class="toggle-pwd-btn"
-            (click)="showPassConfirm.set(!showPassConfirm())"
-            aria-label="Mostrar confirmación de contraseña"
-          >
-            <span class="material-symbols-outlined icon-20 icon" aria-hidden="true">{{
-              showPassConfirm() ? 'visibility_off' : 'visibility'
-            }}</span>
-          </button>
-        </div>
-      </div>
-
-      <label class="terms-row" for="check-terminos">
-        <input
-          type="checkbox"
-          id="check-terminos"
-          name="terminos"
-          class="terms-checkbox"
-          [(ngModel)]="terminos"
-        />
-        <span>
-          Acepto los
-          <a
-            role="button"
-            tabindex="0"
-            (click)="verTerminos($event)"
-            (keydown.enter)="verTerminos($event)"
-            style="
-              color: var(--color-brand-green);
-              font-weight: 700;
-              text-decoration: underline;
-              cursor: pointer;
-            "
-            >Términos y Condiciones</a
-          >
-          y la
-          <a
-            role="button"
-            tabindex="0"
-            (click)="verPrivacidad($event)"
-            (keydown.enter)="verPrivacidad($event)"
-            style="
-              color: var(--color-brand-green);
-              font-weight: 700;
-              text-decoration: underline;
-              cursor: pointer;
-            "
-            >Política de Privacidad</a
-          >
-          de Canchero.MVP.
-        </span>
-      </label>
-
-      <button type="submit" class="btn-submit-registro" id="btn-submit" [disabled]="submitting()">
-        @if (submitting()) {
-          <span
-            class="material-symbols-outlined icon"
-            style="animation: spin 1s linear infinite"
-            aria-hidden="true"
-            >sync</span
-          >
-          <span>Creando tu cuenta...</span>
-        } @else if (success()) {
-          <span class="material-symbols-outlined icon-20 icon" aria-hidden="true"
-            >check_circle</span
-          >
-          <span>¡Cuenta creada con éxito!</span>
-        } @else {
-          <span>Crear mi cuenta</span>
-          <span
-            class="material-symbols-outlined icon-18 icon"
-            style="font-weight: bold"
-            aria-hidden="true"
-            >arrow_forward</span
-          >
-        }
-      </button>
-    </form>
-
-    <div class="auth-divider">
-      <div class="auth-divider-line"></div>
-      <span class="auth-divider-text">o</span>
-    </div>
-
-    <div class="auth-footer-prompt">
-      ¿Ya tienes cuenta?
-      <a routerLink="/login">Inicia sesión</a>
-    </div>
-
-    <div class="security-badge-footer">
-      <span class="material-symbols-outlined icon-15 icon" aria-hidden="true">lock</span>
-      <span>Conexión segura y cifrada de 256 bits • Canchero.MVP</span>
-    </div>
+    </section>
   </div>
 </main>
-
-@if (terminosModalOpen()) {
-  <div
-    class="auth-modal-overlay"
-    (click)="terminosModalOpen.set(false)"
-    style="
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.6);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      padding: 1rem;
-    "
-  >
-    <div
-      class="auth-modal-card"
-      (click)="$event.stopPropagation()"
-      style="
-        background: var(--color-surface-card);
-        border-radius: var(--radius-lg);
-        max-width: 480px;
-        width: 100%;
-        padding: 1.5rem;
-        box-shadow: var(--shadow-lg);
-      "
-    >
-      <h3 style="margin-top: 0; font-size: 1.15rem; font-weight: 800; color: var(--color-ink-900)">
-        {{ modalTitulo() }}
-      </h3>
-      <p style="font-size: 0.88rem; color: var(--color-ink-700); line-height: 1.6">
-        {{ modalContenido() }}
-      </p>
-      <div style="text-align: right; margin-top: 1.25rem">
-        <button type="button" class="btn btn-primary btn-sm" (click)="terminosModalOpen.set(false)">
-          Entendido
-        </button>
-      </div>
-    </div>
-  </div>
-}

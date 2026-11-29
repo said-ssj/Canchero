@@ -216,6 +216,8 @@ class ReviewPrivacyAndPassIsolationTest {
         tokenPlayer2 = tokenService.issue(player2UserId, true);
         tokenOwnerB = tokenService.issue(ownerBId, true);
 
+        OwnerApprovalTestSupport.approve(jdbc, ownerAId, ownerBId);
+
         mvc = MockMvcBuilders.standaloneSetup(
                         new ReviewController(dataService),
                         new BookingController(dataService))

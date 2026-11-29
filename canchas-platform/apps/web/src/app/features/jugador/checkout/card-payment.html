@@ -1,0 +1,79 @@
+<main class="card-payment-page" data-mp-bricks-page="card-payment">
+  <a mat-button [disableRipple]="true" routerLink="/itinerario"
+    ><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Mi itinerario</a
+  >
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <header>
+        <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+        <div>
+          <h1>Pagar con tarjeta</h1>
+          <p>Completa el pago aquí, sin salir de Canchero.</p>
+        </div>
+      </header>
+      @if (session(); as s) {
+        <section class="purchase-summary" aria-label="Resumen del pago">
+          <strong>{{ s.reservation.sede }} · {{ s.reservation.cancha }}</strong>
+          <p>
+            {{ s.reservation.bloques?.length || 1 }} bloque(s) · {{ s.reservation.cupos }} personas
+            por pase
+          </p>
+          <div class="total">
+            <span>Total a pagar</span
+            ><strong>{{
+              s.reservation.totalOperacion ?? s.reservation.monto | currency: 'PEN' : 'S/ '
+            }}</strong>
+          </div>
+          @for (block of s.reservation.bloques || []; track block.id) {
+            <p class="block">{{ block.fecha }} · {{ block.horario }}</p>
+          }
+        </section>
+      }
+      <p class="test-notice">
+        Modo prueba: utiliza únicamente los datos de prueba de Mercado Pago.
+      </p>
+      @if (loading() || processing()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Consultando el pago" />
+      }
+      @if (processing()) {
+        <p role="status">Procesando el pago. Evita enviar otra solicitud.</p>
+      }
+      @if (message()) {
+        <p class="notice" role="status">{{ message() }}</p>
+      }
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      <div [id]="mountId" [hidden]="!config() || (!canFill() && !session()?.paymentId)"></div>
+      @if (config() && canFill() && !ready() && !error()) {
+        <p role="status">Preparando el formulario seguro…</p>
+      }
+      <p class="privacy">
+        Mercado Pago gestiona los campos de tarjeta. Canchero no almacena tu número de tarjeta ni tu
+        CVV.
+      </p>
+      <app-payment-trust-bar [compact]="true" />
+      <footer>
+        @if (session(); as s) {
+          <a
+            mat-button
+            [disableRipple]="true"
+            [routerLink]="['/checkout']"
+            [queryParams]="{ courtId: s.reservation.courtId, resume: s.reservation.id }"
+            [disabled]="processing()"
+            >Volver a la reserva</a
+          >
+        }
+        <button
+          mat-stroked-button
+          [disableRipple]="true"
+          type="button"
+          [disabled]="loading() || processing()"
+          (click)="reload()"
+        >
+          Actualizar estado
+        </button>
+      </footer>
+    </mat-card-content>
+  </mat-card>
+</main>

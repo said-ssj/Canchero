@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '@env/environment';
 
@@ -11,7 +13,7 @@ interface Preferences {
 }
 @Component({
   selector: 'app-notification-preferences',
-  imports: [FormsModule],
+  imports: [FormsModule, MatButtonModule, MatCheckboxModule],
   template: `
     <section aria-labelledby="notification-preferences-title">
       <h2 id="notification-preferences-title">Notificaciones</h2>
@@ -19,26 +21,19 @@ interface Preferences {
       @if (preferences(); as p) {
         <form (ngSubmit)="save()">
           <fieldset [disabled]="saving()">
-            <label
-              ><input type="checkbox" name="bookingEmails" [(ngModel)]="p.bookingEmails" />
-              Confirmaciones, cancelaciones y cambios de horario</label
-            >
-            <label
-              ><input
-                type="checkbox"
-                name="reminders"
-                [(ngModel)]="p.reminders"
-                [disabled]="!p.bookingEmails"
-              />
-              Recordatorio antes del partido</label
-            >
+            <mat-checkbox name="bookingEmails" [(ngModel)]="p.bookingEmails">
+              Confirmaciones, cancelaciones y cambios de horario
+            </mat-checkbox>
+            <mat-checkbox name="reminders" [(ngModel)]="p.reminders" [disabled]="!p.bookingEmails">
+              Recordatorio antes del partido
+            </mat-checkbox>
           </fieldset>
           @if (!p.emailAvailable) {
             <p class="hint">
               El envío de correos aún no está activado. Puedes guardar tus preferencias.
             </p>
           }
-          <button class="btn" type="submit" [disabled]="saving()">
+          <button mat-stroked-button class="btn" type="submit" [disabled]="saving()">
             {{ saving() ? 'Guardando…' : 'Guardar notificaciones' }}
           </button>
         </form>
@@ -47,7 +42,7 @@ interface Preferences {
       }
       @if (error()) {
         <p role="alert">{{ error() }}</p>
-        <button type="button" class="btn" (click)="load()">Reintentar</button>
+        <button mat-stroked-button type="button" class="btn" (click)="load()">Reintentar</button>
       }
       @if (saved()) {
         <p role="status">Preferencias guardadas.</p>

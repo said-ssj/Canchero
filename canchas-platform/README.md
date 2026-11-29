@@ -56,10 +56,14 @@ Copia host, puerto y usuario desde Connect del proyecto correcto (Session pooler
 
 | Tarea | Comando | Descripción |
 | --- | --- | --- |
-| **Arranque Seguro (Recomendado)** | `.\scripts\start-api.ps1` | Carga `.env.local`, normaliza JDBC y arranca Spring Boot en `http://localhost:8080/api` |
+| **Arranque Seguro (Recomendado)** | `npm run dev:api` o `.\scripts\start-api.ps1` | Carga `.env.local`, normaliza JDBC y arranca Spring Boot en el puerto `SERVER_PORT` (configuración local: `http://localhost:8090/api`) |
 | **Validar Configuración** | `.\scripts\start-api.ps1 -ValidateOnly` | Comprueba variables sin arrancar el proceso |
 | **Pruebas Automatizadas** | `cd apps/api && .\mvnw.cmd test` | Ejecuta pruebas JUnit 5 aisladas con H2 en memoria |
 | **Empaquetado JAR** | `cd apps/api && .\mvnw.cmd package -DskipTests` | Genera el artefacto ejecutable en `apps/api/target/` |
+
+Para iniciar sesión en desarrollo deben estar activos ambos procesos: `npm run dev:web` y `npm run dev:api`, cada uno en su terminal. El acceso con correo utiliza la API y el acceso con Google también la necesita para completar la sesión de Canchero. Iniciar solamente Angular en el puerto 4200 no basta.
+
+El retorno de Google debe conservar el origen del navegador: `http://localhost:4200/auth/google/callback` al trabajar en local. Esa dirección debe estar permitida en Supabase junto con el callback de producción. No es necesario cambiar el Site URL de producción para admitir el desarrollo local.
 
 ---
 

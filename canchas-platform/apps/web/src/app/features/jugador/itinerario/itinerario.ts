@@ -1,15 +1,27 @@
 import { Component, computed, inject, signal, effect } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { VenueWeather } from '@shared/components/venue-weather/venue-weather';
 import { DatabaseService } from '@core/supabase/database.service';
 import { AuthService } from '@core/auth/auth.service';
 import { ConfirmationService } from '@shared/components/confirmation/confirmation.service';
 import type { Booking, BookingStatus } from '@shared/models/booking.model';
+import { ReportProblemDialogComponent } from './report-problem-dialog';
 
 @Component({
-  imports: [RouterLink, VenueWeather, MatIconModule, MatProgressSpinnerModule],
+  imports: [
+    RouterLink,
+    VenueWeather,
+    MatButtonModule,
+    MatDialogModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+  ],
   selector: 'app-itinerario',
   styleUrl: './itinerario.css',
   templateUrl: './itinerario.html',
@@ -18,6 +30,7 @@ export class Itinerario {
   private readonly router = inject(Router);
   private readonly db = inject(DatabaseService);
   private readonly confirmation = inject(ConfirmationService);
+  private readonly dialog = inject(MatDialog);
   private confirmingCancellation = false;
   protected readonly auth = inject(AuthService);
 
@@ -84,9 +97,16 @@ export class Itinerario {
         horario: b.horario || `${b.hora_inicio || ''} - ${b.hora_fin || ''}`,
         total: Number(b.total ?? b.monto_total ?? 0),
         status: this.statusFromReserva(b.status || b.estado_nombre || b.estado),
-        paymentStatus: b.paymentStatus || b.pago_estado || 'aprobado',
-        paidAmount: Number(b.paidAmount ?? b.adelanto ?? b.total ?? 0),
-        balanceAmount: Number(b.balanceAmount ?? b.saldo ?? 0),
+        paymentStatus: b.paymentStatus || b.pago_estado || 'pendiente',
+        paidAmount: Number(b.paidAmount ?? b.adelanto ?? 0),
+        balanceAmount: Number(
+          b.balanceAmount ??
+            b.saldo ??
+            Math.max(
+              0,
+              Number(b.total ?? b.monto_total ?? 0) - Number(b.paidAmount ?? b.adelanto ?? 0),
+            ),
+        ),
         paymentMethod: b.paymentMethod || b.metodo_pago_nombre || 'Tarjeta',
         paymentOperationNumber: b.paymentOperationNumber || b.pago_num_op || '',
         jugadores:
@@ -214,11 +234,8 @@ export class Itinerario {
   );
 
   protected readonly paseActivo = computed<Booking | undefined>(() => {
-    return (
-      this.hoyMatch() ??
-      this.proximasReservas()[0] ??
-      this.todasLasReservas().find((b) => b.status === 'CONFIRMADO')
-    );
+    const paid = this.proximasReservas().filter((b) => this.canShowPass(b));
+    return paid.find((b) => b.fecha === this.todayDateStr()) ?? paid[0];
   });
 
   protected todayDateStr(): string {
@@ -231,12 +248,29 @@ export class Itinerario {
   }
 
   protected openQr(booking: Booking): void {
-    if (booking.codigoPase?.startsWith('MP-')) {
+    if (!this.canShowPass(booking)) return;
+    if (
+      booking.codigoPase?.startsWith('MP-') ||
+      (booking.paymentMethod ?? '').toLowerCase().includes('mercado pago')
+    ) {
       void this.router.navigate(['/pago/resultado'], { queryParams: { reserva: booking.id } });
       return;
     }
     this.reservaQr.set(booking);
     this.qrAbierto.set(true);
+  }
+
+  protected canShowPass(booking: Booking): boolean {
+    return (
+      ['CONFIRMADO', 'EN_JUEGO'].includes(booking.status) &&
+      ['aprobado', 'approved'].includes((booking.paymentStatus ?? '').toLowerCase()) &&
+      (booking.paidAmount ?? 0) >= booking.total
+    );
+  }
+
+  protected continuePayment(booking: Booking): void {
+    if (booking.status !== 'PENDIENTE') return;
+    void this.router.navigate(['/pago/resultado'], { queryParams: { reserva: booking.id } });
   }
 
   protected closeQr(): void {
@@ -381,6 +415,7 @@ export class Itinerario {
   }
 
   protected compartirWhatsApp(booking: Booking): void {
+    if (!this.canShowPass(booking)) return;
     const msg = encodeURIComponent(
       `Hola equipo. Te comparto mi pichanga:\n\n` +
         `${booking.venueName}\n` +
@@ -394,6 +429,21 @@ export class Itinerario {
   }
 
   protected copiarCodigoPase(booking: Booking): void {
+    if (!this.canShowPass(booking)) return;
     void navigator.clipboard?.writeText(booking.codigoPase);
+  }
+
+  protected reportarProblema(booking: Booking): void {
+    this.dialog.open(ReportProblemDialogComponent, {
+      width: '480px',
+      maxWidth: '95vw',
+      data: {
+        bookingId: booking.id_reserva,
+        venueName: booking.venueName,
+        courtName: booking.courtName,
+        fecha: booking.fecha,
+        horario: booking.horario,
+      },
+    });
   }
 }

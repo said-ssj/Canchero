@@ -23,9 +23,19 @@ spring:
           use_jdbc_metadata_defaults: false
   jackson:
     default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 11MB
+      max-request-size: 12MB
+  mvc:
+    async:
+      request-timeout: 30s
 
 server:
   port: ${SERVER_PORT:${PORT:8090}}
+  tomcat:
+    max-swallow-size: 12MB
+    connection-timeout: 20s
 
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}

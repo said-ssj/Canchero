@@ -1,11 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { DatabaseService } from '@core/supabase/database.service';
 
 @Component({
   selector: 'app-managed-venue-profiles',
-  imports: [RouterLink],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
     <section aria-labelledby="managed-profiles-title">
       <span class="material-symbols-outlined" aria-hidden="true">storefront</span>
@@ -18,20 +21,25 @@ import { DatabaseService } from '@core/supabase/database.service';
         <p role="status">Consultando tus sedes…</p>
       } @else if (db.catalogError()) {
         <p>No pudimos consultar tus sedes.</p>
-        <button class="btn outline" type="button" (click)="db.refreshCatalogo()">Reintentar</button>
+        <button mat-stroked-button class="btn outline" type="button" (click)="db.refreshCatalogo()">
+          Reintentar
+        </button>
       } @else if (venues().length) {
-        <label for="managed-profile">Sede</label>
-        <select
-          id="managed-profile"
-          [value]="selected()?.id"
-          (change)="selectedId.set($any($event.target).value)"
-        >
-          @for (venue of venues(); track venue.id) {
-            <option [value]="venue.id">{{ venue.nombre }}</option>
-          }
-        </select>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field w-full">
+          <mat-label>Sede</mat-label>
+          <select
+            matNativeControl
+            id="managed-profile"
+            [value]="selected()?.id"
+            (change)="selectedId.set($any($event.target).value)"
+          >
+            @for (venue of venues(); track venue.id) {
+              <option [value]="venue.id">{{ venue.nombre }}</option>
+            }
+          </select>
+        </mat-form-field>
         @if (selected(); as venue) {
-          <a class="btn primary" [routerLink]="['/sedes', venue.id]"
+          <a mat-flat-button class="btn primary" [routerLink]="['/sedes', venue.id]"
             >Ver perfil público<span class="material-symbols-outlined" aria-hidden="true"
               >arrow_outward</span
             ></a

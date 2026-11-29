@@ -16,11 +16,11 @@ const mockMP = {
   state: vi.fn(),
   open: vi.fn(),
   capabilities: vi.fn(async () => ({ available: true, testMode: true })),
-  start: vi.fn(async (_request: any) => ({
-    id: 'checkout-test',
-    checkoutUrl: 'https://www.mercadopago.com.pe/checkout/test',
-    expiresAt: '',
-    testMode: true,
+  prepareCard: vi.fn(async (_request: any) => ({
+    reservation: { id: 'checkout-test' },
+    status: 'new',
+    paymentId: null,
+    attemptId: null,
   })),
 };
 
@@ -152,7 +152,7 @@ describe('Checkout Component - Fase 1: Identidad y Cancha Concreta', () => {
     await TestBed.configureTestingModule({
       imports: [Checkout],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'pago/tarjeta', component: Checkout }]),
         { provide: MercadoPagoApi, useValue: mockMP },
         { provide: DatabaseService, useValue: mockDatabaseService },
         { provide: AuthService, useValue: mockAuthService },
@@ -467,7 +467,7 @@ describe('Checkout Component - Fase 2: Disponibilidad Real y Tarifas', () => {
     await TestBed.configureTestingModule({
       imports: [Checkout],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'pago/tarjeta', component: Checkout }]),
         { provide: MercadoPagoApi, useValue: mockMP },
         { provide: DatabaseService, useValue: mockDatabaseService },
         { provide: AuthService, useValue: mockAuthService },
@@ -923,7 +923,7 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
     await TestBed.configureTestingModule({
       imports: [Checkout],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'pago/tarjeta', component: Checkout }]),
         { provide: MercadoPagoApi, useValue: mockMP },
         { provide: DatabaseService, useValue: mockDatabaseService },
         { provide: AuthService, useValue: mockAuthService },
@@ -1256,7 +1256,7 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
     expect(component['reservationSection']()).toBe(3);
     expect(component['accessSlots']()).toBe(4);
     expect(component['subtotal']()).toBe(200);
-    expect(mockMP.start).not.toHaveBeenCalled();
+    expect(mockMP.prepareCard).not.toHaveBeenCalled();
     getSlot.mockRestore();
   });
 
@@ -1266,15 +1266,15 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
     await component['restorePayment']('12345678-1234-1234-1234-123456789abc');
     expect(component['resumedPayment']()).toBeNull();
     expect(component['confirmError']()).toContain('misma cuenta');
-    expect(mockMP.start).not.toHaveBeenCalled();
+    expect(mockMP.prepareCard).not.toHaveBeenCalled();
   });
 
   it('envía el bloque y cupos al backend sin tarjeta ni monto controlado por el navegador', async () => {
     const day = await preparePayment();
     component['accessSlots'].set(4);
     await component['confirmarReserva']();
-    expect(mockMP.start).toHaveBeenCalledTimes(1);
-    const sent = mockMP.start.mock.calls[0][0];
+    expect(mockMP.prepareCard).toHaveBeenCalledTimes(1);
+    const sent = mockMP.prepareCard.mock.calls[0][0];
     expect(sent).toEqual({
       courtId: 'court-101',
       fecha: day.dateStr,
@@ -1284,7 +1284,8 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
       idempotencyKey: expect.any(String),
     });
     expect(sent.idempotencyKey).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
-    expect(mockMP.open).toHaveBeenCalled();
+    expect(mockMP.open).not.toHaveBeenCalled();
+    expect(component['confirmError']()).toBe('');
     expect(component['showSuccess']()).toBe(false);
   });
 
@@ -1294,10 +1295,10 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
     component['toggleSlot'](second, 20);
     component['toggleSlot'](second, 21);
     await component['confirmarReserva']();
-    expect(mockMP.start).toHaveBeenCalledTimes(1);
-    expect(mockMP.start.mock.calls[0][0].fecha).toBeUndefined();
-    expect(mockMP.start.mock.calls[0][0].hours).toBeUndefined();
-    expect(mockMP.start.mock.calls[0][0].selections).toEqual([
+    expect(mockMP.prepareCard).toHaveBeenCalledTimes(1);
+    expect(mockMP.prepareCard.mock.calls[0][0].fecha).toBeUndefined();
+    expect(mockMP.prepareCard.mock.calls[0][0].hours).toBeUndefined();
+    expect(mockMP.prepareCard.mock.calls[0][0].selections).toEqual([
       { fecha: day.dateStr, hours: [18, 19] },
       { fecha: second.dateStr, hours: [20, 21] },
     ]);
@@ -1336,17 +1337,17 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
     const day = await preparePayment();
     await component['confirmarReserva']();
     await component['confirmarReserva']();
-    const first = mockMP.start.mock.calls[0][0].idempotencyKey;
-    expect(mockMP.start.mock.calls[1][0].idempotencyKey).toBe(first);
+    const first = mockMP.prepareCard.mock.calls[0][0].idempotencyKey;
+    expect(mockMP.prepareCard.mock.calls[1][0].idempotencyKey).toBe(first);
     component['toggleSlot'](day, 20);
     await component['confirmarReserva']();
-    expect(mockMP.start.mock.calls[2][0].idempotencyKey).not.toBe(first);
+    expect(mockMP.prepareCard.mock.calls[2][0].idempotencyKey).not.toBe(first);
   });
 
   it('evita dos solicitudes por doble clic', async () => {
     await preparePayment();
     let finish!: (value: any) => void;
-    mockMP.start.mockImplementationOnce(
+    mockMP.prepareCard.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finish = resolve;
@@ -1354,19 +1355,19 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
     );
     const running = component['confirmarReserva']();
     await component['confirmarReserva']();
-    expect(mockMP.start).toHaveBeenCalledTimes(1);
+    expect(mockMP.prepareCard).toHaveBeenCalledTimes(1);
     finish({
-      id: 'test',
-      checkoutUrl: 'https://www.mercadopago.com.pe/checkout/test',
-      expiresAt: '',
-      testMode: true,
+      reservation: { id: 'test' },
+      status: 'new',
+      paymentId: null,
+      attemptId: null,
     });
     await running;
   });
 
   it('muestra el error del servidor sin inventar confirmación ni redirigir', async () => {
     await preparePayment();
-    mockMP.start.mockRejectedValueOnce({
+    mockMP.prepareCard.mockRejectedValueOnce({
       status: 503,
       error: { message: 'Webhooks pendientes de configurar' },
     });
@@ -1383,7 +1384,7 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
   });
   it('traduce un 409 genérico a una indicación útil y nunca muestra solamente Conflict', async () => {
     await preparePayment();
-    mockMP.start.mockRejectedValueOnce({ status: 409, error: { error: 'Conflict' } });
+    mockMP.prepareCard.mockRejectedValueOnce({ status: 409, error: { error: 'Conflict' } });
     await component['confirmarReserva']();
     expect(component['confirmError']()).toContain('horario');
     expect(component['confirmError']()).not.toBe('Conflict');
@@ -1391,11 +1392,28 @@ describe('Checkout Component - Fase 3: Selección, Agrupación y Cotización', (
   });
   it('muestra el motivo específico del conflicto proporcionado por la API', async () => {
     await preparePayment();
-    mockMP.start.mockRejectedValueOnce({
+    mockMP.prepareCard.mockRejectedValueOnce({
       status: 409,
       error: { message: 'La reserva temporal ya finalizó' },
     });
     await component['confirmarReserva']();
     expect(component['confirmError']()).toBe('La reserva temporal ya finalizó');
+  });
+
+  it('muestra únicamente tarjetas disponibles junto al aviso de pago protegido', async () => {
+    await preparePayment();
+    component['goToPaso'](2);
+    component['showReservationSection'](4);
+    fixture.detectChanges();
+
+    const trustBar = (fixture.nativeElement as HTMLElement).querySelector('app-payment-trust-bar');
+    expect(trustBar).toBeTruthy();
+    expect(trustBar?.textContent).toContain('Pago protegido');
+    for (const brand of ['Visa', 'Mastercard']) {
+      expect(trustBar?.querySelector(`[aria-label="${brand}"]`)).toBeTruthy();
+    }
+    for (const brand of ['Yape', 'Plin']) {
+      expect(trustBar?.querySelector(`[aria-label="${brand}"]`)).toBeNull();
+    }
   });
 });

@@ -39,6 +39,7 @@ class TenantRolesPostgresTest {
         assertNotNull(root,"No se encontro la migracion real");
         String sql=Files.readString(root.resolve("docs/sql/2026-11-07_negocios_roles_sede.sql"));
         jdbc.execute(sql);
+        OwnerApprovalTestSupport.approve(jdbc, OWNER_A_ID, OWNER_B_ID);
         permissions=new TenantPermissions(jdbc);
         team=new TeamService(jdbc);
         staff=PLAYER_1; // La asignacion operativa no sustituye el rol personal del usuario.
@@ -54,6 +55,25 @@ class TenantRolesPostgresTest {
             assertFalse(permissions.has(OWNER_B,VENUE_A,code),code);
         }
         assertFalse(permissions.has(OWNER_A,VENUE_A,"permiso.inventado"));
+    }
+
+    @Test
+    void suspendedOwnerCannotReuseStoredRoleOrVenueOwnership() {
+        jdbc.update("update verificacion_dueno_solicitud set estado='SUSPENDIDA' where id_usuario=?", OWNER_A_ID);
+        assertFalse(permissions.has(OWNER_A, VENUE_A, "sede.editar"));
+        assertTrue(permissions.venues(OWNER_A, "sede.editar").isEmpty());
+        assertTrue(permissions.has(OWNER_B, VENUE_B, "sede.editar"));
+    }
+
+    @Test
+    void localPresentationOwnerStillCannotAccessAnotherOwnersVenue() {
+        jdbc.update("delete from verificacion_dueno_solicitud where id_usuario=?", OWNER_A_ID);
+        var previewOwner = new AuthUserDto(OWNER_A.id(), OWNER_A.nombre(), OWNER_A.email(),
+                OWNER_A.telefono(), OWNER_A.rol(), false, true);
+        assertFalse(permissions.has(OWNER_A, VENUE_A, "sede.editar"));
+        assertTrue(permissions.has(previewOwner, VENUE_A, "sede.editar"));
+        assertFalse(permissions.has(previewOwner, VENUE_B, "sede.editar"));
+        assertEquals(List.of(VENUE_A), permissions.venues(previewOwner, "sede.editar"));
     }
 
     @Test

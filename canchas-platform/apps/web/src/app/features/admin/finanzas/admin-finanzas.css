@@ -344,8 +344,30 @@
   flex: 1 1 190px;
   max-width: 280px;
 }
-.op-period > button {
+.op-period > button,
+.op-period > .csv-export-group {
   align-self: flex-start;
   margin-top: 0;
   height: 44px;
+}
+
+.csv-export-group {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.csv-export-group .csv-export-main {
+  height: 44px;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+.csv-export-group .csv-export-caret {
+  min-width: 34px !important;
+  width: 34px;
+  height: 44px;
+  padding: 0 !important;
+  margin-left: -1px;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
 }

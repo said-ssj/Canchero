@@ -1,3 +1,5 @@
+import { venueMapPin } from '@shared/utils/venue-map-pin';
+import { ensureLeafletStyles } from '@shared/utils/leaflet-css';
 import {
   AfterViewInit,
   Component,
@@ -61,7 +63,8 @@ export class VenueMap implements AfterViewInit, OnDestroy {
   async ngAfterViewInit(): Promise<void> {
     if (typeof window === 'undefined') return;
     try {
-      const L = (await import('leaflet')).default || (await import('leaflet'));
+      const [mod] = await Promise.all([import('leaflet'), ensureLeafletStyles()]);
+      const L = mod.default || mod;
       if (this.destroyed) return;
       const container = this.mapEl?.nativeElement;
       if (!container) return;
@@ -75,27 +78,13 @@ export class VenueMap implements AfterViewInit, OnDestroy {
         zoomControl: true,
       });
 
-      L.tileLayer('https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
-        maxZoom: 20,
-        maxNativeZoom: 20,
-        subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-        attribution: '© Google Maps',
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
       }).addTo(this.leafletMap);
 
-      const pinIcon = L.divIcon({
-        className: 'canchero-map-marker',
-        html: `
-          <div style="position: relative; display: flex; flex-direction: column; align-items: center;">
-            <div style="width: 36px; height: 36px; border-radius: 50%; background: #ef4444; color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(239,68,68,0.6); border: 2.5px solid #ffffff;">
-              <span class="material-symbols-outlined" style="font-size: 20px; line-height: 1;">sports_soccer</span>
-            </div>
-            <div style="width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #ef4444; margin-top: -1px;"></div>
-            <div style="width: 12px; height: 4px; border-radius: 50%; background: rgba(0,0,0,0.35); margin-top: 2px;"></div>
-          </div>
-        `,
-        iconSize: [36, 48],
-        iconAnchor: [18, 46],
-      });
+      const pinIcon = venueMapPin(L);
 
       this.leafletMarker = L.marker([initialLat, initialLng], {
         draggable: false,

@@ -45,7 +45,7 @@
                 type="button"
                 class="btn-cover btn-cover-icon"
                 (click)="compartirPerfil()"
-                title="Compartir perfil"
+                matTooltip="Compartir perfil"
                 aria-label="Compartir perfil"
               >
                 <span class="material-symbols-outlined" aria-hidden="true">share</span>
@@ -75,6 +75,7 @@
             @if (!firstAccess && !editing()) {
               <nav class="profile-tabs" aria-label="Secciones del perfil">
                 <button
+                  mat-button
                   type="button"
                   [class.active]="activeTab() === 'information'"
                   [attr.aria-current]="activeTab() === 'information' ? 'page' : null"
@@ -83,6 +84,7 @@
                   Información
                 </button>
                 <button
+                  mat-button
                   type="button"
                   [class.active]="activeTab() === 'photos'"
                   [attr.aria-current]="activeTab() === 'photos' ? 'page' : null"
@@ -90,13 +92,18 @@
                 >
                   Foto de perfil
                 </button>
-                <button type="button" disabled title="Publicaciones aún no disponible">
+                <button
+                  mat-button
+                  type="button"
+                  disabled
+                  matTooltip="Publicaciones aún no disponible"
+                >
                   Publicaciones
                 </button>
-                <button type="button" disabled title="Seguidores aún no disponible">
+                <button mat-button type="button" disabled matTooltip="Seguidores aún no disponible">
                   Seguidores
                 </button>
-                <button type="button" disabled title="Siguiendo aún no disponible">
+                <button mat-button type="button" disabled matTooltip="Siguiendo aún no disponible">
                   Siguiendo
                 </button>
               </nav>
@@ -170,7 +177,7 @@
                       id="profile-photo"
                       type="file"
                       hidden
-                      accept=".jpg,.jpeg,.png,.svg,.webp,.heic,.heif,image/jpeg,image/png,image/svg+xml,image/webp,image/heic,image/heif"
+                      accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif"
                       (change)="selectPhoto(photo)"
                     />
                     <button

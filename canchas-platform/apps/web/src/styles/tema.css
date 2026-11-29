@@ -6,8 +6,8 @@
   /* ==========================================================================
      Tokens Canónicos - Sistema de Diseño Canchero (tokens.css)
      ========================================================================== */
-  --brand: #27802D;
-  --primary: #27802D;
+  --brand: #27802d;
+  --primary: #27802d;
   --orange: #f5821f;
   --ink: #191919;
   --muted: #626a72;
@@ -34,7 +34,7 @@
   --s6: 32px;
 
   /* Paleta de Colores - Marca */
-  --color-brand-green: #27802D;
+  --color-brand-green: #27802d;
   --color-brand-green-dark: #1e6624;
   --color-brand-green-light: #effbf2;
 
@@ -104,8 +104,8 @@
   /* ==========================================================================
      Tokens Oficiales de Figma: Canchero - Sistema de diseno (39 familias / 175 variantes)
      ========================================================================== */
-  --can-color-primary: #27802D;
-  --can-color-brand-green: #27802D;
+  --can-color-primary: #27802d;
+  --can-color-brand-green: #27802d;
   --can-color-brand-orange: #f5821f;
   --can-color-surface: #ffffff;
   --can-color-background: #f5f6f7;
@@ -151,11 +151,4 @@
 
   /* Ancho máximo de contenedor */
   --max-width-container: 1200px;
-
-  --mat-sys-primary: var(--can-color-primary, #27802d);
-  --mat-sys-on-primary: #ffffff;
-  --mat-sys-secondary: var(--color-brand-orange);
-  --mat-sys-surface: #ffffff;
-  --mat-sys-background: #f5f6f7;
-  --mat-sys-outline: #dfe3e8;
 }

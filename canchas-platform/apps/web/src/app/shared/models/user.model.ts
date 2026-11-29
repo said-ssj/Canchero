@@ -19,6 +19,7 @@ export interface User {
   correo?: string;
   email: string;
   rol: UserRole;
+  verificacionDuenoRequerida?: boolean;
   id_rol?: number;
   telefono?: string;
   password?: string;

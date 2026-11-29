@@ -4,10 +4,8 @@ import { AdminContext } from '../admin-context.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatDividerModule } from '@angular/material/divider';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '@core/auth/auth.service';
 import { DatabaseService } from '@core/supabase/database.service';
 import { firstValueFrom } from 'rxjs';
@@ -37,10 +35,8 @@ export type SeccionConfiguracion =
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-    MatCardModule,
     MatButtonModule,
-    MatIconModule,
-    MatDividerModule,
+    MatTooltipModule,
     MatButtonToggleModule,
     MatFormFieldModule,
     MatInputModule,

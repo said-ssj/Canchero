@@ -8,31 +8,49 @@ import { ReviewService } from './review.service';
 describe('ReviewService persistence', () => {
   let service: ReviewService;
   let http: HttpTestingController;
-  const payload = { venueId: '10', playerId: 'user', bookingId: '101', puntuacion: 5, comentario: 'Buen partido' };
+  const payload = {
+    venueId: '10',
+    playerId: 'user',
+    bookingId: '101',
+    puntuacion: 5,
+    comentario: 'Buen partido',
+  };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     service = TestBed.inject(ReviewService);
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => { http.verify(); vi.restoreAllMocks(); });
-
-  it.each([401, 403, 409, 500])('propagates HTTP %s without manufacturing a local review', (status) => {
-    const next = vi.fn();
-    const error = vi.fn();
-    const write = vi.spyOn(Storage.prototype, 'setItem');
-    service.publish(payload).subscribe({ next, error });
-    http.expectOne(`${environment.apiUrl}/reviews`).flush({ message: 'Rejected' }, { status, statusText: 'Rejected' });
-    expect(next).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledOnce();
-    expect(write).not.toHaveBeenCalled();
+  afterEach(() => {
+    http.verify();
+    vi.restoreAllMocks();
   });
+
+  it.each([401, 403, 409, 500])(
+    'propagates HTTP %s without manufacturing a local review',
+    (status) => {
+      const next = vi.fn();
+      const error = vi.fn();
+      const write = vi.spyOn(Storage.prototype, 'setItem');
+      service.publish(payload).subscribe({ next, error });
+      http
+        .expectOne(`${environment.apiUrl}/reviews`)
+        .flush({ message: 'Rejected' }, { status, statusText: 'Rejected' });
+      expect(next).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledOnce();
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
 
   it('lists only remote opinions without reading browser fixtures', () => {
     const read = vi.spyOn(Storage.prototype, 'getItem');
     let result: unknown;
-    service.getByVenue('10').subscribe((value) => { result = value; });
+    service.getByVenue('10').subscribe((value) => {
+      result = value;
+    });
     http.expectOne(`${environment.apiUrl}/reviews/sede/10`).flush([]);
     expect(result).toEqual([]);
     expect(read).not.toHaveBeenCalled();
@@ -42,7 +60,9 @@ describe('ReviewService persistence', () => {
     const error = vi.fn();
     const next = vi.fn();
     service.getByVenue('10').subscribe({ error, next });
-    http.expectOne(`${environment.apiUrl}/reviews/sede/10`).flush(null, { status: 503, statusText: 'Unavailable' });
+    http
+      .expectOne(`${environment.apiUrl}/reviews/sede/10`)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
     expect(error).toHaveBeenCalledOnce();
     expect(next).not.toHaveBeenCalled();
   });

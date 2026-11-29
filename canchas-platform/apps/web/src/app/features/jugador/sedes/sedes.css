@@ -71,6 +71,11 @@
   gap: 8px;
 }
 
+.sort-field {
+  width: 195px;
+  min-width: 165px;
+}
+
 .sort-label {
   font-size: 13px;
   color: var(--muted, #64748b);
@@ -252,7 +257,7 @@
   display: block;
 }
 
-/* Acciones compactas, sin marcos ni superficies de botón. */
+/* Acciones pequeñas con contraste sobre las fotografías. */
 .photo-wrapper::after {
   content: '';
   position: absolute;
@@ -264,14 +269,14 @@
 .photo-wrapper .venue-photo-action {
   position: absolute;
   top: 12px;
-  width: 24px !important;
-  height: 24px !important;
-  min-width: 24px !important;
-  min-height: 24px !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
   padding: 0 !important;
-  background: transparent !important;
+  background: #173126e8 !important;
   border: 0 !important;
-  border-radius: 0 !important;
+  border-radius: 4px !important;
   box-shadow: none !important;
   z-index: 2;
   display: inline-flex;
@@ -282,8 +287,10 @@
 .fav-btn {
   right: 12px;
 }
-.alert-btn {
+.alert-btn,
+.alert-btn-host {
   right: 52px;
+  overflow: visible !important;
 }
 .photo-wrapper .venue-photo-action .material-symbols-outlined {
   font-size: 24px !important;
@@ -299,7 +306,8 @@
   text-shadow: 0 1px 3px #0009;
 }
 .photo-wrapper .fav-btn[aria-pressed='true'] {
-  color: #ffd166 !important;
+  color: #172719 !important;
+  background: #ffd166 !important;
 }
 .photo-wrapper .fav-btn[aria-pressed='true'] .material-symbols-outlined {
   font-variation-settings:
@@ -504,11 +512,52 @@ body.dark-theme .venue-badges-row .badge {
 }
 
 /* Skeletons */
+.catalog-loading-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.catalog-loading-status div {
+  display: grid;
+  gap: 4px;
+}
+.catalog-loading-status span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.catalog-loading-status mat-icon {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.venue-skeleton {
+  border-radius: 4px;
+  box-shadow: none;
+}
+.venue-skeleton .photo-wrapper {
+  background: var(--disabled);
+  color: var(--muted);
+}
+.venue-skeleton .photo-wrapper::after {
+  display: none;
+}
+.venue-skeleton .photo-wrapper mat-icon {
+  width: 36px;
+  height: 36px;
+  font-size: 36px;
+  opacity: 0.5;
+}
+.venue-skeleton .venue-body {
+  min-width: 0;
+  gap: 12px;
+}
+
 .skeleton-bar {
   display: block;
   width: min(65%, 240px);
   height: 13px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--disabled);
 }
 
@@ -714,6 +763,9 @@ body.dark-theme .view-mode-btn.is-active {
   .view-mode-switcher {
     display: none;
   }
+  .sort-field {
+    width: 100%;
+  }
   .public-venue,
   .public-venue.is-list {
     grid-template-columns: minmax(0, 1fr);
@@ -789,4 +841,18 @@ body.dark-theme .view-mode-btn.is-active {
     font-size: 11px;
     gap: 4px;
   }
+}
+
+.all-venues-view.primary {
+  background: #237b26;
+  color: #fff !important;
+  --mat-button-outlined-label-text-color: #fff;
+}
+.all-venues-view.primary .mat-icon {
+  color: inherit;
+}
+
+.catalog-location-control {
+  display: block;
+  margin-bottom: 18px;
 }

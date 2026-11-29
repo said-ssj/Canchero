@@ -14,6 +14,21 @@ export interface ReviewResponse {
   fecha?: string;
   canchaId?: number;
   canchaNombre?: string;
+  verificada?: boolean;
+}
+
+export interface EligibleBookingDto {
+  bookingId: string;
+  courtId?: number;
+  courtName?: string;
+  fecha?: string;
+  horario?: string;
+}
+
+export interface ReviewEligibilityResponse {
+  canReview: boolean;
+  eligibleBookings: EligibleBookingDto[];
+  reason?: string;
 }
 
 export interface PublishReviewData {
@@ -34,6 +49,12 @@ export class ReviewService {
 
   getByCourt(canchaId: string | number): Observable<ReviewResponse[]> {
     return this.http.get<ReviewResponse[]>(`${environment.apiUrl}/reviews/court/${canchaId}`);
+  }
+
+  getEligibility(venueId: string | number): Observable<ReviewEligibilityResponse> {
+    return this.http.get<ReviewEligibilityResponse>(
+      `${environment.apiUrl}/reviews/sede/${venueId}/eligibility`,
+    );
   }
 
   publish(data: PublishReviewData): Observable<ReviewResponse> {

@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatRippleModule } from '@angular/material/core';
-import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-admin-add-action',
   standalone: true,
-  imports: [MatIconModule, MatRippleModule],
+  imports: [MatRippleModule],
   templateUrl: './add-action.html',
   styleUrl: './add-action.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

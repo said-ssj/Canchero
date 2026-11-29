@@ -13,15 +13,12 @@ import {
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
@@ -83,21 +80,55 @@ export const DIAS_SEMANA_LABELS = [
   { dia: 0, label: 'Domingo' },
 ];
 
+export interface NightStartOption {
+  value: string;
+  label: string;
+}
+
+function formatNightHourLabel(hour: number, minute: number): string {
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
+  const period = hour >= 12 ? 'p. m.' : 'a. m.';
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hh}:${mm} (${hour12}:${mm} ${period})`;
+}
+
+export function normalizeHoraInicioNoche(raw?: string | null): string {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  const match = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!match) return '18:00';
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const totalMinutes = hour * 60 + minute;
+  if (minute < 0 || minute > 59 || totalMinutes <= 8 * 60 || totalMinutes >= 23 * 60) {
+    return '18:00';
+  }
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+export const HORAS_INICIO_NOCHE: readonly NightStartOption[] = Array.from(
+  { length: 14 },
+  (_, index) => {
+    const hour = 9 + index;
+    return {
+      value: `${String(hour).padStart(2, '0')}:00`,
+      label: formatNightHourLabel(hour, 0),
+    };
+  },
+);
+
 @Component({
   selector: 'app-admin-canchas',
   standalone: true,
   imports: [
     CommonModule,
     MatButtonModule,
-    MatCardModule,
-    MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
     MatSelectModule,
-    MatSlideToggleModule,
     MatTooltipModule,
     MatDatepickerModule,
     MatNativeDateModule,
@@ -310,6 +341,22 @@ export class AdminCanchas {
   protected readonly coberturasCancha = COBERTURAS_CANCHA;
   protected readonly equipamientosCancha = EQUIPAMIENTOS_CANCHA;
   protected readonly diasSemanaLabels = DIAS_SEMANA_LABELS;
+  protected readonly horasInicioNocheOpciones = computed<readonly NightStartOption[]>(() => {
+    const current = normalizeHoraInicioNoche(this.nuevaCanchaHoraInicioNoche());
+    if (HORAS_INICIO_NOCHE.some((option) => option.value === current)) {
+      return HORAS_INICIO_NOCHE;
+    }
+    const [h, m] = current.split(':').map(Number);
+    return [...HORAS_INICIO_NOCHE, { value: current, label: formatNightHourLabel(h, m) }].sort(
+      (a, b) => a.value.localeCompare(b.value),
+    );
+  });
+  protected readonly nuevaCanchaHoraInicioNocheLabel = computed(() => {
+    const current = normalizeHoraInicioNoche(this.nuevaCanchaHoraInicioNoche());
+    return (
+      this.horasInicioNocheOpciones().find((option) => option.value === current)?.label ?? current
+    );
+  });
 
   protected readonly fallbackCourtImg =
     'https://images.unsplash.com/photo-1529900241929-58a47400d705?q=80&w=800&auto=format&fit=crop';
@@ -608,7 +655,7 @@ export class AdminCanchas {
     this.nuevaCanchaTarifaNoc.set(
       cancha.precio_hora_noche != null ? Number(cancha.precio_hora_noche) : 120,
     );
-    this.nuevaCanchaHoraInicioNoche.set(cancha.hora_inicio_noche || '18:00');
+    this.nuevaCanchaHoraInicioNoche.set(normalizeHoraInicioNoche(cancha.hora_inicio_noche));
     this.nuevaCanchaFoto.set(cancha.foto_url || '');
     this.nuevaCanchaFotos.set(
       Array.isArray(cancha.fotos) && cancha.fotos.length > 0
@@ -776,7 +823,7 @@ export class AdminCanchas {
       equipamiento: this.nuevaCanchaEquipamiento(),
       precio_hora: Number(this.nuevaCanchaTarifa()) || 100,
       precio_hora_noche: Number(this.nuevaCanchaTarifaNoc()) || 120,
-      hora_inicio_noche: this.nuevaCanchaHoraInicioNoche() || '18:00',
+      hora_inicio_noche: normalizeHoraInicioNoche(this.nuevaCanchaHoraInicioNoche()),
       foto_url: fotoPrincipal,
       fotos: fotosList.length > 0 ? fotosList : [fotoPrincipal],
       descripcion: this.nuevaCanchaDesc().trim(),

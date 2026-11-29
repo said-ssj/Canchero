@@ -26,7 +26,7 @@
       <div
         style="cursor: pointer"
         (click)="abrirModalReportes()"
-        title="Ver todas las incidencias de las canchas"
+        matTooltip="Ver todas las incidencias de las canchas"
       >
         <span>Incidencias / Reportes</span>
         <strong
@@ -366,15 +366,29 @@
               />
             </mat-form-field>
 
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field w-full">
-              <mat-label>Inicio de tarifa nocturna</mat-label>
-              <input
-                matInput
-                type="time"
-                [value]="nuevaCanchaHoraInicioNoche()"
-                (input)="nuevaCanchaHoraInicioNoche.set($any($event.target).value)"
-              />
-            </mat-form-field>
+            <div>
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="cn-field w-full"
+              >
+                <mat-label>Inicio de tarifa nocturna</mat-label>
+                <mat-select
+                  aria-label="Inicio de tarifa nocturna"
+                  [value]="nuevaCanchaHoraInicioNoche()"
+                  [placeholder]="nuevaCanchaHoraInicioNocheLabel()"
+                  (selectionChange)="nuevaCanchaHoraInicioNoche.set($event.value)"
+                >
+                  @for (opt of horasInicioNocheOpciones(); track opt.value) {
+                    <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <small class="muted">
+                Diurna hasta las {{ nuevaCanchaHoraInicioNoche() }} · Nocturna desde las
+                {{ nuevaCanchaHoraInicioNoche() }}.
+              </small>
+            </div>
           </div>
 
           <div class="row" style="gap: 12px; margin-top: 8px">
@@ -456,10 +470,11 @@
                         <span>Portada</span>
                       </label>
                       <button
+                        mat-icon-button
                         type="button"
                         class="btn icon-only"
                         (click)="removerFotoDeLista($index); $event.stopPropagation()"
-                        title="Quitar foto"
+                        matTooltip="Quitar foto"
                         aria-label="Quitar foto"
                       >
                         <span class="material-symbols-outlined icon" aria-hidden="true">close</span>
@@ -735,10 +750,11 @@
 
               <div class="row" style="justify-content: flex-end; margin-top: 12px">
                 <button
+                  mat-flat-button
                   type="button"
                   class="btn primary"
                   disabled
-                  title="Pendiente de persistencia del horario individual en la API"
+                  matTooltip="Pendiente de persistencia del horario individual en la API"
                 >
                   <span class="material-symbols-outlined icon" aria-hidden="true">save</span>
                   <span>Guardar horarios</span>
@@ -792,10 +808,11 @@
                       </div>
                       <div class="row" style="gap: 8px">
                         <button
+                          mat-stroked-button
                           type="button"
                           class="btn"
                           disabled
-                          title="Pendiente de persistencia de descansos en la API"
+                          matTooltip="Pendiente de persistencia de descansos en la API"
                         >
                           <span class="material-symbols-outlined icon" aria-hidden="true">{{
                             desc.activo ? 'pause' : 'play_arrow'
@@ -803,10 +820,11 @@
                           <span>{{ desc.activo ? 'Pausar' : 'Reanudar' }}</span>
                         </button>
                         <button
+                          mat-icon-button
                           type="button"
                           class="btn danger icon-only"
                           disabled
-                          title="Pendiente de persistencia de descansos en la API"
+                          matTooltip="Pendiente de persistencia de descansos en la API"
                           aria-label="Eliminar"
                         >
                           <span class="material-symbols-outlined icon" aria-hidden="true"
@@ -897,10 +915,11 @@
 
                 <div class="row" style="justify-content: flex-end">
                   <button
+                    mat-flat-button
                     type="button"
                     class="btn primary"
                     disabled
-                    title="Pendiente de persistencia de descansos en la API"
+                    matTooltip="Pendiente de persistencia de descansos en la API"
                   >
                     <span class="material-symbols-outlined icon" aria-hidden="true">add</span>
                     <span>Añadir descanso</span>

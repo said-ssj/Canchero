@@ -101,39 +101,46 @@
                   Visualiza la disponibilidad completa de la semana y arma tu bloque continuo
                 </p>
               </div>
-              <div class="row" style="align-items: center; gap: 8px">
-                <div class="btn-group">
-                  <button
-                    type="button"
-                    class="btn icon-only"
-                    (click)="prevWeek()"
-                    [disabled]="weekOffset() === 0"
-                    title="Semana anterior"
-                    aria-label="Semana anterior"
-                  >
-                    <span class="material-symbols-outlined icon" aria-hidden="true"
-                      >chevron_left</span
-                    >
-                  </button>
-                  <button type="button" class="btn" (click)="todayWeek()">Esta semana</button>
-                  <button
-                    type="button"
-                    class="btn icon-only"
-                    (click)="nextWeek()"
-                    title="Semana siguiente"
-                    aria-label="Semana siguiente"
-                  >
-                    <span class="material-symbols-outlined icon" aria-hidden="true"
-                      >chevron_right</span
-                    >
-                  </button>
-                </div>
-                <span
-                  class="badge"
-                  [style.background]="weekBadgeBg()"
-                  [style.color]="weekBadgeColor()"
-                  >{{ weekLabelText() }}</span
+              <div class="week-navigation" role="group" aria-label="Navegar por semanas">
+                <button
+                  mat-icon-button
+                  [disableRipple]="true"
+                  type="button"
+                  class="btn icon-only week-arrow"
+                  (click)="prevWeek()"
+                  [disabled]="weekOffset() === 0"
+                  matTooltip="Semana anterior"
+                  aria-label="Semana anterior"
                 >
+                  <span class="material-symbols-outlined icon" aria-hidden="true"
+                    >chevron_left</span
+                  >
+                </button>
+                <div class="week-period">
+                  <button
+                    mat-button
+                    [disableRipple]="true"
+                    type="button"
+                    class="week-current"
+                    (click)="todayWeek()"
+                  >
+                    Esta semana
+                  </button>
+                  <span class="week-range" aria-live="polite">{{ weekLabelText() }}</span>
+                </div>
+                <button
+                  mat-icon-button
+                  [disableRipple]="true"
+                  type="button"
+                  class="btn icon-only week-arrow"
+                  (click)="nextWeek()"
+                  matTooltip="Semana siguiente"
+                  aria-label="Semana siguiente"
+                >
+                  <span class="material-symbols-outlined icon" aria-hidden="true"
+                    >chevron_right</span
+                  >
+                </button>
               </div>
             </div>
 
@@ -503,11 +510,13 @@
                         } @else {
                           <span class="badge">{{ fmt(cuotaPerPlayer()) }}</span>
                           <button
+                            mat-icon-button
                             type="button"
                             class="btn icon-only"
                             style="padding: 2px"
                             (click)="removePlayer(player.id)"
-                            title="Quitar"
+                            matTooltip="Quitar"
+                            aria-label="Quitar jugador"
                           >
                             <span class="material-symbols-outlined icon" aria-hidden="true"
                               >close</span
@@ -564,19 +573,68 @@
                 </div>
               }
             } @else {
-              <div class="card" style="padding: 20px">
+              <div class="card checkout-review" style="padding: 20px">
                 <h2>Revisar y pagar</h2>
                 <p>
-                  Completa el pago en Mercado Pago. Tu reserva se confirma al verificar su
-                  aprobación.
+                  Introduce los datos en el formulario seguro de Mercado Pago dentro de Canchero. Tu
+                  reserva se confirma al verificar su aprobación.
                 </p>
                 <p class="muted small">Modo prueba: usa únicamente cuentas y tarjetas de prueba.</p>
+
+                <div
+                  class="payment-security-seal"
+                  role="note"
+                  aria-label="Sello de seguridad del pago"
+                >
+                  <div class="payment-seal-icon" aria-hidden="true">
+                    <span class="material-symbols-outlined">verified_user</span>
+                  </div>
+                  <div class="payment-seal-body">
+                    <strong>
+                      <span class="material-symbols-outlined lock-inline" aria-hidden="true"
+                        >lock</span
+                      >
+                      Pago protegido con Mercado Pago
+                    </strong>
+                    <p>
+                      Conexión cifrada HTTPS. Canchero nunca almacena el número de tu tarjeta ni tu
+                      CVV. Tu reserva se confirma únicamente al verificar el pago.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="prepay-conditions-box">
+                  <h3>Condiciones visibles antes de pagar</h3>
+                  <ul>
+                    <li>
+                      <strong>Cancelación y reprogramación:</strong> gratis hasta 24 horas antes del
+                      partido <em>(propuesta sujeta a revisión legal)</em>.
+                    </li>
+                    <li>
+                      <strong
+                        >Si llueve en cancha al aire libre e impide jugar con seguridad:</strong
+                      >
+                      reprogramación sin penalidad (ajustando solo diferencia de tarifa si eliges
+                      otro horario, o devolución si no hay horario razonable). El pronóstico del
+                      clima es preventivo y no cancela ni reembolsa automáticamente.
+                    </li>
+                  </ul>
+                  <nav class="prepay-legal-links" aria-label="Enlaces legales antes de pagar">
+                    <a routerLink="/terminos">Términos y condiciones</a>
+                    <a routerLink="/privacidad">Política de privacidad (Ley 29733)</a>
+                    <a routerLink="/ayuda">Preguntas frecuentes</a>
+                    <a routerLink="/libro-reclamaciones">Libro de Reclamaciones</a>
+                  </nav>
+                </div>
+
                 @if (!paymentReady()) {
                   <p role="status">El pago aún no está disponible. Intenta nuevamente más tarde.</p>
                 }
                 @if (confirmError()) {
                   <p class="notice danger" role="alert">{{ confirmError() }}</p>
                 }
+
+                <app-payment-trust-bar [compact]="false" />
               </div>
             }
 
@@ -615,12 +673,12 @@
                     class="btn primary"
                     [disabled]="!canSubmitReservation()"
                     (click)="confirmarReserva()"
-                    data-mp-checkout-cta="checkout-pro"
+                    data-mp-checkout-cta="card-payment"
                   >
                     {{
                       submitting()
-                        ? 'Abriendo Mercado Pago…'
-                        : 'Pagar con Mercado Pago ' + fmt(totalToPayNow())
+                        ? 'Preparando formulario…'
+                        : 'Continuar al pago con tarjeta ' + fmt(totalToPayNow())
                     }}
                   </button>
                 }

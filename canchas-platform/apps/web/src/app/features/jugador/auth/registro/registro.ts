@@ -1,13 +1,34 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { ThemeToggle } from '@shared/components/theme-toggle/theme-toggle';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AuthService } from '@core/auth/auth.service';
 import type { UserRole } from '@shared/models/user.model';
 
 @Component({
-  imports: [FormsModule, RouterLink],
+  imports: [
+    FormsModule,
+    ThemeToggle,
+    RouterLink,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatCardModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressBarModule,
+  ],
   selector: 'app-registro',
-  styleUrl: './registro.css',
+  styleUrls: ['../login/login.css', './registro.css'],
   templateUrl: './registro.html',
 })
 export class Registro {
@@ -44,28 +65,6 @@ export class Registro {
   protected readonly passMatch = computed(
     () => !!this.password() && this.password() === this.passwordConfirm(),
   );
-
-  protected readonly terminosModalOpen = signal(false);
-  protected readonly modalTitulo = signal('Términos y Condiciones');
-  protected readonly modalContenido = signal('');
-
-  protected verTerminos(e: Event): void {
-    e.preventDefault();
-    this.modalTitulo.set('Términos y Condiciones del Servicio');
-    this.modalContenido.set(
-      'Canchero.MVP facilita la reserva de canchas deportivas. Al utilizar la plataforma aceptas respetar los horarios confirmados y las normas internas de cada complejo.',
-    );
-    this.terminosModalOpen.set(true);
-  }
-
-  protected verPrivacidad(e: Event): void {
-    e.preventDefault();
-    this.modalTitulo.set('Política de Privacidad');
-    this.modalContenido.set(
-      'Tus datos personales y de contacto se utilizan exclusivamente para la gestión de reservas, emisión de pases QR y contacto de emergencia con la sede.',
-    );
-    this.terminosModalOpen.set(true);
-  }
 
   protected readonly roleText = computed(() =>
     this.rol() === 'jugador'
@@ -142,7 +141,7 @@ export class Registro {
         void this.router.navigate(['/perfil'], {
           queryParams: {
             acceso: 'registro',
-            regreso: this.auth.isOwner() ? '/admin' : '/itinerario',
+            regreso: ownerRegistration ? '/registrar-sede' : '/itinerario',
           },
           replaceUrl: true,
         });

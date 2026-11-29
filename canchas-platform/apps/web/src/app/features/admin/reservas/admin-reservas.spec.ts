@@ -290,17 +290,35 @@ describe('Reservation export and calendar helpers', () => {
     expect(calc.breakdown[2]).toEqual({ tranche: '18:00 - 19:00', price: 90, isNight: true });
   });
 
-  it('escapes quotes, newlines and spreadsheet formulas in CSV', () => {
-    const csv = reservationCsv([
-      row(1, 1, '2026-10-14', 'pendiente', {
-        jugadorNombre: '=1+1',
-        canchaNombre: 'A "B", C\nD',
-        esClienteSinCuenta: true,
-      }),
-    ]);
+  it('escapes quotes, flattens newlines, neutralizes formulas and builds structured CSV sections', () => {
+    const csv = reservationCsv(
+      [
+        row(1, 1, '2026-10-14', 'pendiente', {
+          jugadorNombre: '=1+1',
+          canchaNombre: 'A "B", C\nD',
+          esClienteSinCuenta: true,
+          checkInRealizado: true,
+        }),
+      ],
+      { venueName: 'Complejo Surco', filterLabel: 'Todas', courtLabel: 'Todas las canchas' },
+    );
+    expect(csv).toContain('CANCHERO · REPORTE DE RESERVAS Y OPERACIONES');
+    expect(csv).toContain('Complejo Surco');
+    expect(csv).toContain('RESUMEN DE RESERVAS EXPORTADAS');
+    expect(csv).toContain('RESUMEN POR CANCHA');
+    expect(csv).toContain('DETALLE DE RESERVAS');
     expect(csv).toContain('"\'=1+1"');
-    expect(csv).toContain('"A ""B"", C\nD"');
-    expect(csv).toContain('"Presencial (Sin cuenta)"');
-    expect(csv).toContain('"50"');
+    expect(csv).toContain('"A ""B"", C D"');
+    expect(csv).toContain('Presencial (Sin cuenta)');
+    expect(csv).toContain('Pendiente');
+    expect(csv).toContain('Realizado');
+    expect(csv).toContain('50.00');
+    expect(csv).toContain('TOTALES');
+
+    const semi = reservationCsv(
+      [row(1, 1, '2026-10-14', 'confirmada', { canchaNombre: 'Cancha 1' })],
+      { dialect: 'semicolon' },
+    );
+    expect(semi).toContain(';50,00;');
   });
 });

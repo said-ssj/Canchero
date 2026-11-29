@@ -36,6 +36,30 @@ export interface PaymentState {
     monto: number;
   }[];
 }
+export interface CardConfiguration {
+  available: boolean;
+  testMode: boolean;
+  publicKey: string;
+  integration: string;
+}
+export interface CardSession {
+  reservation: PaymentState;
+  attemptId: string | null;
+  paymentId: string | null;
+  status: string;
+}
+export interface CardFormData {
+  token: string;
+  payment_method_id: string;
+  issuer_id?: string;
+  installments: number;
+  payer: { email: string; identification?: { type: string; number: string } };
+}
+export interface CardPaymentResult {
+  paymentId: string | null;
+  status: string;
+  reservation: PaymentState;
+}
 @Injectable({ providedIn: 'root' })
 export class MercadoPagoApi {
   private readonly http = inject(HttpClient);
@@ -71,6 +95,49 @@ export class MercadoPagoApi {
           `${this.base}/checkout`,
           request,
         )
+        .pipe(timeout(30000)),
+    );
+  }
+  cardConfig() {
+    return firstValueFrom(
+      this.http
+        .get<CardConfiguration>(`${this.base}/cards/config`, {
+          headers: { 'Cache-Control': 'no-store' },
+        })
+        .pipe(timeout(15000)),
+    );
+  }
+  prepareCard(request: Parameters<MercadoPagoApi['start']>[0]) {
+    return firstValueFrom(
+      this.http.post<CardSession>(`${this.base}/cards/checkouts`, request).pipe(timeout(30000)),
+    );
+  }
+  cardSession(id: string) {
+    return firstValueFrom(
+      this.http
+        .get<CardSession>(`${this.base}/cards/checkouts/${encodeURIComponent(id)}`, {
+          headers: { 'Cache-Control': 'no-store' },
+        })
+        .pipe(timeout(30000)),
+    );
+  }
+  payCard(id: string, attemptId: string, data: CardFormData) {
+    // Copia solo los campos tokenizados necesarios: no reenviar monto, PAN, CVV ni datos extra.
+    return firstValueFrom(
+      this.http
+        .post<CardPaymentResult>(`${this.base}/cards/checkouts/${encodeURIComponent(id)}/pay`, {
+          attemptId,
+          token: data.token,
+          paymentMethodId: data.payment_method_id,
+          issuerId: data.issuer_id || null,
+          installments: data.installments,
+          payer: {
+            email: data.payer.email,
+            identification: data.payer.identification
+              ? { type: data.payer.identification.type, number: data.payer.identification.number }
+              : null,
+          },
+        })
         .pipe(timeout(30000)),
     );
   }

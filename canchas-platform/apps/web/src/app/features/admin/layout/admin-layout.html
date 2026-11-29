@@ -1,6 +1,7 @@
 <mat-sidenav-container
   class="admin-shell mat-admin-shell"
   [class.sidebar-collapsed]="sidebarCollapsed()"
+  [class.is-platform-dashboard]="isGlobalDashboard()"
 >
   <!-- ==========================================================================
        1. SIDEBAR FIJO A LA IZQUIERDA
@@ -38,6 +39,19 @@
 
       <!-- Menú de Navegación del Administrador -->
       <nav class="sidebar-nav">
+        @if (isSuperAdmin()) {
+          <a
+            class="sidebar-nav-item"
+            routerLink="/admin/dashboard"
+            routerLinkActive="active"
+            (click)="closeMobileSidebar()"
+          >
+            <span class="material-symbols-outlined icon sidebar-nav-icon" aria-hidden="true"
+              >dashboard</span
+            >
+            <span>Resumen de plataforma</span>
+          </a>
+        }
         @if (context.can('pase.verificar')) {
           <a
             class="sidebar-nav-item"
@@ -292,6 +306,18 @@
           >
           <a
             class="sidebar-nav-item"
+            routerLink="/admin/verificaciones"
+            routerLinkActive="active"
+            (click)="closeMobileSidebar()"
+            matRipple
+          >
+            <span class="material-symbols-outlined icon sidebar-nav-icon" aria-hidden="true"
+              >verified_user</span
+            >
+            <span>Verificación de dueños</span>
+          </a>
+          <a
+            class="sidebar-nav-item"
             routerLink="/admin/usuarios"
             routerLinkActive="active"
             (click)="closeMobileSidebar()"
@@ -353,62 +379,71 @@
           <mat-icon aria-hidden="true">menu</mat-icon>
         </button>
 
-        <!-- Selector de Sede con mat-select -->
-        @if (canBrowseAllVenues()) {
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="cn-field management-scope-field"
-          >
-            <mat-label>Vista</mat-label>
-            <mat-select
-              aria-label="Alcance de administración"
-              [value]="allVenuesMode() ? 'all' : 'owned'"
-              (selectionChange)="cambiarAlcance($event.value)"
+        @if (isGlobalDashboard()) {
+          <div class="platform-header-title">
+            <span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span
+            ><span>Administración de plataforma</span>
+          </div>
+        } @else {
+          <!-- Selector de Sede con mat-select -->
+          @if (canBrowseAllVenues()) {
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="cn-field management-scope-field"
             >
-              <mat-option value="owned">Mis sedes</mat-option>
-              <mat-option value="all">Administración global</mat-option>
-            </mat-select>
-          </mat-form-field>
-        }
-        <!-- Buscador de Sedes con Display Autocomplete en el Header -->
-        <div class="venue-live-search-wrapper" (click)="$event.stopPropagation()">
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="cn-field venue-header-search-field w-full max-w-xs"
-          >
-            <mat-label>Sede actual</mat-label>
-            <mat-icon matPrefix class="venue-search-icon" aria-hidden="true">location_on</mat-icon>
-            <input
-              type="text"
-              matInput
-              class="venue-search-input"
-              [formControl]="sedeControl"
-              [matAutocomplete]="autoSedes"
-              [placeholder]="sedeDelDueno()?.nombre || 'Buscar sede...'"
-              aria-label="Sede actual"
-            />
-            <mat-icon matSuffix class="venue-search-arrow" aria-hidden="true"
-              >arrow_drop_down</mat-icon
+              <mat-label>Vista</mat-label>
+              <mat-select
+                aria-label="Alcance de administración"
+                [value]="allVenuesMode() ? 'all' : 'owned'"
+                (selectionChange)="cambiarAlcance($event.value)"
+              >
+                <mat-option value="owned">Mis sedes</mat-option>
+                <mat-option value="all">Administración global</mat-option>
+              </mat-select>
+            </mat-form-field>
+          }
+          <!-- Buscador de Sedes con Display Autocomplete en el Header -->
+          <div class="venue-live-search-wrapper" (click)="$event.stopPropagation()">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="cn-field venue-header-search-field w-full max-w-xs"
             >
-            <mat-autocomplete
-              #autoSedes="matAutocomplete"
-              [displayWith]="displaySedeFn"
-              (optionSelected)="onSedeSelected($event.option.value)"
-            >
-              @for (sede of filteredSedes | async; track sede.id) {
-                <mat-option [value]="sede">{{ sede.nombre }}</mat-option>
-              }
-            </mat-autocomplete>
-          </mat-form-field>
-        </div>
+              <mat-label>Sede actual</mat-label>
+              <mat-icon matPrefix class="venue-search-icon" aria-hidden="true"
+                >location_on</mat-icon
+              >
+              <input
+                type="text"
+                matInput
+                class="venue-search-input"
+                [formControl]="sedeControl"
+                [matAutocomplete]="autoSedes"
+                [placeholder]="sedeDelDueno()?.nombre || 'Buscar sede...'"
+                aria-label="Sede actual"
+              />
+              <mat-icon matSuffix class="venue-search-arrow" aria-hidden="true"
+                >arrow_drop_down</mat-icon
+              >
+              <mat-autocomplete
+                #autoSedes="matAutocomplete"
+                [displayWith]="displaySedeFn"
+                (optionSelected)="onSedeSelected($event.option.value)"
+              >
+                @for (sede of filteredSedes | async; track sede.id) {
+                  <mat-option [value]="sede">{{ sede.nombre }}</mat-option>
+                }
+              </mat-autocomplete>
+            </mat-form-field>
+          </div>
 
-        <!-- Estado de las canchas -->
-        <div class="status-live-chip">
-          <span class="pulse-dot"></span>
-          <span>{{ activasCount() }} de {{ totalLosas() }} losas operativas</span>
-        </div>
+          <!-- Estado de las canchas -->
+          <div class="status-live-chip">
+            <span class="pulse-dot"></span>
+            <span>{{ activasCount() }} de {{ totalLosas() }} losas operativas</span>
+          </div>
+        }
       </div>
 
       <div class="admin-top-actions">
@@ -417,6 +452,7 @@
           mat-flat-button
           color="accent"
           class="admin-public-link"
+          [class.global-hidden]="isGlobalDashboard()"
           [disabled]="!sedeDelDueno()"
           (click)="abrirPaginaPublica()"
           aria-label="Ver página pública de la sede"
@@ -431,7 +467,7 @@
         <app-theme-toggle />
 
         <!-- Notificaciones estilo Facebook con popover -->
-        <div class="bell-notifications-wrapper">
+        <div class="bell-notifications-wrapper" [class.global-hidden]="isGlobalDashboard()">
           <button
             mat-icon-button
             class="btn-bell"
@@ -458,7 +494,7 @@
                     type="button"
                     class="fb-notif-action-icon"
                     (click)="marcarTodasLeidas()"
-                    title="Marcar todas como leídas"
+                    matTooltip="Marcar todas como leídas"
                     aria-label="Marcar todas como leídas"
                   >
                     <mat-icon aria-hidden="true">done_all</mat-icon>
@@ -628,21 +664,6 @@
     </main>
   </mat-sidenav-content>
 </mat-sidenav-container>
-
-<!-- TOAST NOTIFICATION GLOBAL -->
-<div
-  id="toastNotification"
-  class="toast-alert"
-  [class.is-shown]="toastVisible()"
-  role="status"
-  aria-live="polite"
->
-  <mat-icon
-    style="color: var(--color-brand-green, #229e04); font-size: 20px; width: 20px; height: 20px"
-    >check_circle</mat-icon
-  >
-  <span id="toastMessage">{{ toastMessage() }}</span>
-</div>
 
 <!-- MODAL: PRIVACIDAD (ADMIN) -->
 @if (adminModalPrivacidadOpen()) {

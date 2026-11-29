@@ -1,0 +1,77 @@
+<main class="container torneos-page" id="main">
+  <section class="torneos-hero">
+    <span class="soon-badge">
+      <mat-icon aria-hidden="true">emoji_events</mat-icon>
+      Próximamente
+    </span>
+    <h1>Torneos deportivos en Canchero</h1>
+    <p class="torneos-lead">
+      Estamos preparando ligas y copas amateurs en complejos verificados de Lima y Perú, con fixture
+      transparente, sedes seguras y premios claros.
+    </p>
+  </section>
+
+  <mat-card class="torneos-card" appearance="outlined">
+    <mat-card-content>
+      <h2>Avísame cuando abran inscripciones</h2>
+      <p class="torneos-card-copy">
+        Déjanos tu correo y el deporte que juegas con tu equipo. Solo te escribiremos cuando
+        lancemos las primeras convocatorias en tu disciplina.
+      </p>
+
+      <form class="torneos-form" (ngSubmit)="submit()" aria-label="Lista de interés en torneos">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-full">
+          <mat-label>Correo electrónico</mat-label>
+          <mat-icon matPrefix aria-hidden="true">mail</mat-icon>
+          <input
+            matInput
+            id="tournamentEmail"
+            type="email"
+            name="correo"
+            autocomplete="email"
+            placeholder="tu@correo.com"
+            [ngModel]="correo()"
+            (ngModelChange)="correo.set($event)"
+            required
+          />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-full">
+          <mat-label>Deporte de interés</mat-label>
+          <mat-icon matPrefix aria-hidden="true">sports_soccer</mat-icon>
+          <mat-select
+            id="tournamentSport"
+            name="deporte"
+            [ngModel]="deporte()"
+            (ngModelChange)="deporte.set($event)"
+          >
+            @for (sport of sports; track sport) {
+              <mat-option [value]="sport">{{ sport }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <div class="torneos-actions">
+          <button
+            mat-flat-button
+            type="submit"
+            class="torneos-submit-btn"
+            [disabled]="submitting()"
+          >
+            <mat-icon aria-hidden="true">notifications_active</mat-icon>
+            {{ submitting() ? 'Registrando...' : 'Avisarme al lanzamiento' }}
+          </button>
+
+          <a mat-stroked-button routerLink="/sedes"> Explorar canchas disponibles </a>
+        </div>
+      </form>
+
+      @if (successMessage()) {
+        <p class="torneos-feedback is-success" role="status">{{ successMessage() }}</p>
+      }
+      @if (errorMessage()) {
+        <p class="torneos-feedback is-error" role="alert">{{ errorMessage() }}</p>
+      }
+    </mat-card-content>
+  </mat-card>
+</main>

@@ -1,5 +1,9 @@
 package pe.canchero.backend.service;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
+import pe.canchero.backend.service.alerts.VenueAlertService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -13,6 +17,7 @@ import pe.canchero.backend.web.dto.CourtDto;
 import pe.canchero.backend.web.dto.CourtRequest;
 import pe.canchero.backend.web.dto.QuoteRequest;
 import pe.canchero.backend.web.dto.QuoteResponse;
+import pe.canchero.backend.web.dto.PublicSocialProofResponse;
 import pe.canchero.backend.web.dto.VenueRequest;
 import pe.canchero.backend.web.dto.VenueResponse;
 import java.math.BigDecimal;
@@ -22,10 +27,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.Time;
+import java.text.Normalizer;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -37,56 +46,278 @@ import java.util.UUID;
 @Service
 public class VenueService extends JdbcSupport {
 
+    private final boolean hasVerificationColumn;
+    private final boolean hasResenaTable;
+    private final boolean hasResenaSinteticaColumn;
+    private final boolean hasAvailabilityTables;
+    private final Clock clock;
+    private final VenueAlertService alerts;
+    private boolean localCatalogPreview;
+
+    @Autowired
+    void configureLocalPreview(Environment environment) {
+        localCatalogPreview = LocalPresentationPolicy.catalogEnabled(environment);
+    }
+
+    private String publicVerificationFilter() {
+        if (!hasVerificationColumn) return " ";
+        return localCatalogPreview
+                ? " and s.estado_verificacion in ('VERIFICADA', 'BORRADOR') "
+                : " and s.estado_verificacion = 'VERIFICADA' ";
+    }
+
     public VenueService(JdbcTemplate jdbc) {
+        this(jdbc, Clock.system(LIMA_ZONE), null);
+    }
+
+    @Autowired
+    public VenueService(JdbcTemplate jdbc, ObjectProvider<VenueAlertService> alertsProvider) {
+        this(jdbc, Clock.system(LIMA_ZONE), alertsProvider == null ? null : alertsProvider.getIfAvailable());
+    }
+
+    VenueService(JdbcTemplate jdbc, Clock clock) {
+        this(jdbc, clock, null);
+    }
+
+    VenueService(JdbcTemplate jdbc, Clock clock, VenueAlertService alerts) {
         super(jdbc);
+        this.clock = clock == null ? Clock.system(LIMA_ZONE) : clock;
+        this.alerts = alerts;
+        this.hasVerificationColumn = detectQuery(jdbc, "select estado_verificacion from sede where 1 = 0");
+        this.hasResenaTable = detectQuery(jdbc, "select id_sede, puntuacion, estado from resena where 1 = 0");
+        this.hasResenaSinteticaColumn =
+                this.hasResenaTable && detectQuery(jdbc, "select es_sintetica from resena where 1 = 0");
+        this.hasAvailabilityTables =
+                detectQuery(jdbc, "select id_sede, dia_semana, apertura, cierre, estado from tipo_horario where 1 = 0")
+                        && detectQuery(jdbc, "select id_cancha, id_estado_reserva, fecha_reserva, hora_inicio, hora_fin, estado from reserva where 1 = 0")
+                        && detectQuery(jdbc, "select id_estado_reserva, nombre, estado from estado_reserva where 1 = 0")
+                        && detectQuery(jdbc, "select id_cancha, fecha_inicio, fecha_fin, estado from bloqueo_mantenimiento where 1 = 0");
+    }
+
+    private static boolean detectQuery(JdbcTemplate jdbc, String probeSql) {
+        try {
+            jdbc.queryForList(probeSql);
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     public List<VenueResponse> listVenues(String ciudad, String distrito, String deporte) {
-        StringBuilder sql = new StringBuilder("""
+        return listVenues(ciudad, distrito, deporte, null, null);
+    }
+
+    public List<VenueResponse> listVenues(
+            String ciudad, String distrito, String deporte, String fecha, String hora) {
+        LocalDate parsedDate = parseOptionalDate(fecha);
+        Integer parsedHour = parseOptionalHour(hora);
+        LocalDate today = LocalDate.now(clock);
+        LocalDate targetDate = parsedDate != null ? parsedDate : (parsedHour != null ? today : null);
+
+        String resenaJoin = hasResenaTable
+                ? """
+                 left join (
+                     select id_sede,
+                            count(*)::int as resenas_count,
+                            round(avg(puntuacion)::numeric, 1)::double precision as real_rating
+                     from resena
+                     where estado = 'A'"""
+                        + (hasResenaSinteticaColumn ? " and not coalesce(es_sintetica, false)" : "")
+                        + """
+                     group by id_sede
+                 ) rev on rev.id_sede = s.id_sede
+                """
+                : "";
+        String ratingSelect = hasResenaTable
+                ? "case when coalesce(rev.resenas_count, 0) > 0 then rev.real_rating else null end as rating, coalesce(rev.resenas_count, 0) as resenas_count"
+                : "s.rating as rating, 0 as resenas_count";
+        String ratingGroup = hasResenaTable ? ", rev.resenas_count, rev.real_rating" : "";
+
+        String sql = """
                 select s.id_sede, s.nombre, s.direccion, s.telefono, s.descripcion, s.imagen_url,
-                       s.id_dueno, s.latitud, s.longitud, s.rating, s.id_distrito,
+                       s.id_dueno, s.latitud, s.longitud, s.id_distrito,
                        d.nombre as distrito_nombre, p.nombre as ciudad_nombre,
-                       coalesce(min(t.precio), 80) as tarifa_base
+                       coalesce(min(t.precio), 80) as tarifa_base, """
+                + ratingSelect
+                + (hasVerificationColumn ? ", s.estado_verificacion " : " ")
+                + """
                 from sede s
                 left join distrito d on d.id_distrito = s.id_distrito
                 left join provincia p on p.id_provincia = d.id_provincia
                 left join cancha c on c.id_sede = s.id_sede and c.estado = 'A'
                 left join tarifa_cancha t on t.id_cancha = c.id_cancha and t.estado = 'A'
-                where s.estado = 'A'
-                """);
-        List<Object> args = new ArrayList<>();
-        if (deporte != null && !deporte.isBlank()) {
-            sql.append(" and exists (select 1 from cancha cd join tipo_cancha tc on tc.id_tipo_cancha = cd.id_tipo_cancha where cd.id_sede = s.id_sede and cd.estado = 'A' and lower(tc.nombre) like ?) ");
-            args.add("%" + normalize(deporte).replace("futbol", "fútbol").replace("-", " ") + "%");
-        }
-        sql.append(" group by s.id_sede, d.nombre, p.nombre order by s.rating desc nulls last, s.nombre");
+                """
+                + resenaJoin
+                + "where s.estado = 'A'"
+                + publicVerificationFilter()
+                + "group by s.id_sede, d.nombre, p.nombre"
+                + ratingGroup
+                + (hasVerificationColumn ? ", s.estado_verificacion" : "")
+                + " order by rating desc nulls last, s.nombre";
 
-        var venues = jdbc.query(sql.toString(), venueRowMapper(), args.toArray()).stream()
+        var venues = jdbc.query(sql, venueRowMapper()).stream()
                 .filter(v -> matchesLocation(v, ciudad, distrito))
                 .toList();
         if (venues.isEmpty()) return venues;
+
         var courtsByVenue = jdbc.query(courtsSql(" where c.estado = 'A' ") + " order by c.nombre_numero", courtRowMapper())
                 .stream().collect(java.util.stream.Collectors.groupingBy(CourtDto::venueId));
-        return venues.stream().map(v -> withCourts(v, courtsByVenue.getOrDefault(Integer.parseInt(v.id()), List.of()))).toList();
+
+        List<VenueResponse> hydrated = venues.stream()
+                .map(v -> withCourts(v, courtsByVenue.getOrDefault(Integer.parseInt(v.id()), List.of())))
+                .filter(v -> matchesSport(v, deporte))
+                .toList();
+        if (hydrated.isEmpty() || !hasAvailabilityTables) {
+            return hydrated;
+        }
+        return enrichAndFilterAvailability(hydrated, today, targetDate, parsedHour);
+    }
+
+    public List<VenueResponse> listFeaturedVenues(int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 12));
+        return listVenues(null, null, null, null, null).stream()
+                .filter(v -> (hasVerificationColumn && v.verificada()) && !v.canchas().isEmpty())
+                .sorted(Comparator.comparingDouble(VenueService::featuredScore).reversed()
+                        .thenComparing(Comparator.comparingInt(VenueResponse::resenasCount).reversed())
+                        .thenComparing(Comparator.comparingInt(VenueResponse::horariosLibresHoy).reversed())
+                        .thenComparing(VenueResponse::nombre, String.CASE_INSENSITIVE_ORDER))
+                .limit(safeLimit)
+                .toList();
+    }
+
+    public PublicSocialProofResponse getPublicSocialProof() {
+        String verifiedFilter = hasVerificationColumn ? " and s.estado_verificacion = 'VERIFICADA'" : " and false";
+        int verifiedVenues = safeCount("select count(*)::int from sede s where s.estado = 'A'" + verifiedFilter);
+        int verifiedCourts = safeCount("""
+                select count(*)::int
+                from cancha c
+                join sede s on s.id_sede = c.id_sede
+                where c.estado = 'A' and s.estado = 'A'""" + verifiedFilter);
+
+        boolean hasLocationTables = detectQuery(jdbc,
+                "select s.id_distrito, d.id_provincia, p.nombre from sede s join distrito d on d.id_distrito = s.id_distrito join provincia p on p.id_provincia = d.id_provincia where 1 = 0");
+        int verifiedVenuesLima = hasLocationTables
+                ? safeCount("""
+                        select count(*)::int
+                        from sede s
+                        left join distrito d on d.id_distrito = s.id_distrito
+                        left join provincia p on p.id_provincia = d.id_provincia
+                        where s.estado = 'A'""" + verifiedFilter
+                        + " and lower(coalesce(p.nombre, '')) like '%lima%'")
+                : 0;
+        int verifiedCourtsLima = hasLocationTables
+                ? safeCount("""
+                        select count(*)::int
+                        from cancha c
+                        join sede s on s.id_sede = c.id_sede
+                        left join distrito d on d.id_distrito = s.id_distrito
+                        left join provincia p on p.id_provincia = d.id_provincia
+                        where c.estado = 'A' and s.estado = 'A'""" + verifiedFilter
+                        + " and lower(coalesce(p.nombre, '')) like '%lima%'")
+                : 0;
+
+        int completedBookings = safeCount("""
+                select count(*)::int
+                from reserva r
+                join estado_reserva er on er.id_estado_reserva = r.id_estado_reserva
+                where r.estado = 'A' and lower(trim(er.nombre)) = 'completada'""");
+
+        int registeredPlayers = safeCount("""
+                select count(*)::int
+                from usuario u
+                join rol ro on ro.id_rol = u.id_rol
+                where u.estado = 'A' and lower(trim(ro.nombre)) in ('cliente', 'jugador')""");
+
+        int verifiedReviews = hasResenaTable
+                ? safeCount("select count(*)::int from resena res where res.estado = 'A' and res.id_reserva is not null"
+                        + (hasResenaSinteticaColumn ? " and not coalesce(res.es_sintetica, false)" : ""))
+                : 0;
+
+        String stage = (completedBookings >= 50 && verifiedVenues >= 10 && registeredPlayers >= 50)
+                ? "growth"
+                : "early";
+
+        // No se inventan testimonios; solo se mostrarán cuando existan registros reales con permiso expreso.
+        return new PublicSocialProofResponse(
+                stage,
+                verifiedVenues,
+                verifiedCourts,
+                verifiedVenuesLima,
+                verifiedCourtsLima,
+                completedBookings,
+                registeredPlayers,
+                verifiedReviews,
+                List.of());
+    }
+
+    private int safeCount(String sql) {
+        try {
+            Integer val = jdbc.queryForObject(sql, Integer.class);
+            return val != null ? Math.max(0, val) : 0;
+        } catch (Exception ex) {
+            return 0;
+        }
+    }
+
+    private static double featuredScore(VenueResponse venue) {
+        double ratingScore = venue.resenasCount() > 0 && venue.rating() != null && venue.rating() > 0
+                ? Math.min(5.0, venue.rating())
+                : 0.0;
+        double availabilityScore = venue.disponibleHoy()
+                ? 2.0 + Math.min(venue.horariosLibresHoy(), 10) * 0.05
+                : 0.0;
+        return ratingScore + availabilityScore;
     }
 
     public Optional<VenueResponse> getVenue(String id) {
-        return jdbc.query("""
+        String resenaJoin = hasResenaTable
+                ? """
+                 left join (
+                     select id_sede,
+                            count(*)::int as resenas_count,
+                            round(avg(puntuacion)::numeric, 1)::double precision as real_rating
+                     from resena
+                     where estado = 'A'"""
+                        + (hasResenaSinteticaColumn ? " and not coalesce(es_sintetica, false)" : "")
+                        + """
+                     group by id_sede
+                 ) rev on rev.id_sede = s.id_sede
+                """
+                : "";
+        String ratingSelect = hasResenaTable
+                ? "case when coalesce(rev.resenas_count, 0) > 0 then rev.real_rating else null end as rating, coalesce(rev.resenas_count, 0) as resenas_count"
+                : "s.rating as rating, 0 as resenas_count";
+        String ratingGroup = hasResenaTable ? ", rev.resenas_count, rev.real_rating" : "";
+
+        Optional<VenueResponse> found = jdbc.query("""
                         select s.id_sede, s.nombre, s.direccion, s.telefono, s.descripcion, s.imagen_url,
-                               s.id_dueno, s.latitud, s.longitud, s.rating, s.id_distrito,
+                               s.id_dueno, s.latitud, s.longitud, s.id_distrito,
                                d.nombre as distrito_nombre, p.nombre as ciudad_nombre,
-                               coalesce(min(t.precio), 80) as tarifa_base
+                               coalesce(min(t.precio), 80) as tarifa_base, """
+                        + ratingSelect
+                        + (hasVerificationColumn ? ", s.estado_verificacion " : " ")
+                        + """
                         from sede s
                         left join distrito d on d.id_distrito = s.id_distrito
                         left join provincia p on p.id_provincia = d.id_provincia
                         left join cancha c on c.id_sede = s.id_sede and c.estado = 'A'
                         left join tarifa_cancha t on t.id_cancha = c.id_cancha and t.estado = 'A'
-                        where s.id_sede = ? and s.estado = 'A'
-                        group by s.id_sede, d.nombre, p.nombre
-                        """,
+                        """
+                        + resenaJoin
+                        + "where s.id_sede = ? and s.estado = 'A'"
+                        + publicVerificationFilter()
+                        + "group by s.id_sede, d.nombre, p.nombre"
+                        + ratingGroup
+                        + (hasVerificationColumn ? ", s.estado_verificacion" : ""),
                 venueRowMapper(),
                 Integer.parseInt(id)
         ).stream().findFirst().map(v -> withCourts(v, true));
+        if (found.isEmpty() || !hasAvailabilityTables) {
+            return found;
+        }
+        LocalDate today = LocalDate.now(clock);
+        List<VenueResponse> enriched = enrichAndFilterAvailability(List.of(found.get()), today, null, null);
+        return enriched.isEmpty() ? found : Optional.of(enriched.get(0));
     }
 
     public List<java.util.Map<String, Object>> listRoles() {
@@ -473,10 +704,22 @@ public class VenueService extends JdbcSupport {
         }, keyHolder);
         Number id = (Number) keyHolder.getKeys().get("id_cancha");
         syncTarifas(id.intValue(), request);
-        return getCourt(String.valueOf(id)).orElseThrow();
+        CourtDto created = getCourt(String.valueOf(id)).orElseThrow();
+        if (alerts != null && created.disponible()) {
+            alerts.notifyNewCourt(Integer.parseInt(request.venueId()), created.nombre(), created.tipo());
+        }
+        return created;
     }
 
+    @Transactional
     public Optional<CourtDto> updateCourt(String id, CourtRequest request) {
+        int courtId = Integer.parseInt(id);
+        var beforeRows = jdbc.queryForList("""
+                select c.id_sede, c.estado,
+                       (select min(t.precio) from tarifa_cancha t where t.id_cancha = c.id_cancha and t.estado = 'A') as min_precio
+                from cancha c
+                where c.id_cancha = ?
+                """, courtId);
         int updated = jdbc.update(connection -> {
             boolean updateVenue = request.venueId() != null && !request.venueId().isBlank();
             String sql = "update cancha set id_tipo_cancha = ?, nombre_numero = ?, techada = ?, foto_url = ?, superficie = ?,"
@@ -494,19 +737,45 @@ public class VenueService extends JdbcSupport {
             if (updateVenue) {
                 ps.setInt(paramIdx++, Integer.parseInt(request.venueId().trim()));
             }
-            ps.setInt(paramIdx, Integer.parseInt(id));
+            ps.setInt(paramIdx, courtId);
             return ps;
         });
         if (updated == 0) return Optional.empty();
-        syncTarifas(Integer.parseInt(id), request);
-        return getCourt(id);
+        syncTarifas(courtId, request);
+        Optional<CourtDto> after = getCourt(id);
+        if (alerts != null && !beforeRows.isEmpty() && after.isPresent()) {
+            var old = beforeRows.getFirst();
+            int sedeId = after.get().venueId();
+            String oldEstado = Objects.toString(old.get("estado"), "A");
+            if ("A".equalsIgnoreCase(oldEstado) && !after.get().disponible()) {
+                alerts.notifyCourtDeactivated(sedeId, after.get().nombre());
+            }
+            if (old.get("min_precio") instanceof BigDecimal oldMin) {
+                double newDay = request.precioHora();
+                double newNight = request.precioHoraNoche() == null ? newDay : request.precioHoraNoche();
+                BigDecimal newMin = BigDecimal.valueOf(Math.min(newDay, newNight));
+                if (newMin.compareTo(oldMin) < 0) {
+                    alerts.notifyPricePromotion(sedeId, after.get().nombre(), oldMin, newMin);
+                }
+            }
+        }
+        return after;
     }
 
     public boolean deleteCourt(String id) {
-        return jdbc.update("""
+        int courtId = Integer.parseInt(id);
+        var beforeRows = jdbc.queryForList("select id_sede, nombre_numero from cancha where id_cancha = ? and estado = 'A'", courtId);
+        boolean deleted = jdbc.update("""
                 update cancha set estado = 'I', fecmod = now(), usmod = 'API', pcmod = 'SPRING'
                 where id_cancha = ?
-                """, Integer.parseInt(id)) > 0;
+                """, courtId) > 0;
+        if (deleted && alerts != null && !beforeRows.isEmpty()) {
+            var row = beforeRows.getFirst();
+            alerts.notifyCourtDeactivated(
+                    ((Number) row.get("id_sede")).intValue(),
+                    Objects.toString(row.get("nombre_numero"), "Cancha"));
+        }
+        return deleted;
     }
 
     private VenueResponse withCourts(VenueResponse venue, boolean includeInactive) {
@@ -526,12 +795,17 @@ public class VenueService extends JdbcSupport {
         return new VenueResponse(
                 venue.id(), venue.ownerId(), venue.nombre(), venue.direccion(), venue.distrito(), venue.ciudad(),
                 venue.descripcion(), venue.portadaUrl(), venue.latitud(), venue.longitud(), venue.rating(),
-                venue.telefono(), venue.tarifaBase(), venue.fotos(), amenidades, courts);
+                venue.telefono(), venue.tarifaBase(), venue.fotos(), amenidades, courts,
+                venue.estadoVerificacion(), venue.verificada(),
+                venue.resenasCount(), venue.disponibleHoy(), venue.horariosLibresHoy());
     }
 
     private RowMapper<VenueResponse> venueRowMapper() {
         return (rs, rowNum) -> {
             String image = rs.getString("imagen_url");
+            String verStatus = hasVerificationColumn ? rs.getString("estado_verificacion") : null;
+            boolean isVerified = "VERIFICADA".equalsIgnoreCase(verStatus);
+            int reviewsCount = rs.getInt("resenas_count");
             return new VenueResponse(
                     String.valueOf(rs.getInt("id_sede")),
                     rs.getObject("id_dueno") == null ? null : rs.getObject("id_dueno").toString(),
@@ -548,7 +822,12 @@ public class VenueService extends JdbcSupport {
                     rs.getBigDecimal("tarifa_base") == null ? 80 : rs.getBigDecimal("tarifa_base").doubleValue(),
                     image == null || image.isBlank() ? List.of() : List.of(image),
                     List.of(),
-                    List.of());
+                    List.of(),
+                    verStatus,
+                    isVerified,
+                    reviewsCount,
+                    false,
+                    0);
         };
     }
 
@@ -594,24 +873,37 @@ public class VenueService extends JdbcSupport {
         return """
                 select c.id_cancha, c.id_sede, c.nombre_numero, c.techada, c.foto_url, c.superficie, c.estado,
                        tc.nombre as tipo, c.equipamiento,
-                       coalesce(min(case when t.hora_inicio < time '18:00:00' then t.precio end), min(t.precio), 80) as precio_hora,
-                       coalesce(max(case when t.hora_inicio >= time '18:00:00' or t.hora_fin > time '18:00:00' then t.precio end), max(t.precio), 80) as precio_hora_noche,
-                       min(case when t.hora_inicio >= time '17:00:00' and t.hora_inicio < time '23:00:00' then t.hora_inicio end) as hora_inicio_noche
+                       coalesce(min(case when t.hora_inicio = tb.min_start then t.precio end), min(t.precio), 80) as precio_hora,
+                       coalesce(max(case when tb.max_start > tb.min_start and t.hora_inicio = tb.max_start then t.precio end),
+                                max(t.precio), 80) as precio_hora_noche,
+                       case when tb.max_start > tb.min_start and tb.max_start < time '23:00:00' then tb.max_start
+                            when tb.min_start >= time '17:00:00' and tb.min_start < time '23:00:00' then tb.min_start
+                       end as hora_inicio_noche
                 from cancha c
                 left join tipo_cancha tc on tc.id_tipo_cancha = c.id_tipo_cancha
+                left join (
+                    select id_cancha, min(hora_inicio) as min_start, max(hora_inicio) as max_start
+                    from tarifa_cancha
+                    where estado = 'A'
+                    group by id_cancha
+                ) tb on tb.id_cancha = c.id_cancha
                 left join tarifa_cancha t on t.id_cancha = c.id_cancha and t.estado = 'A'
                 """ + whereClause + """
-                group by c.id_cancha, c.id_sede, c.nombre_numero, c.techada, c.foto_url, c.superficie, c.estado, tc.nombre, c.equipamiento
+                group by c.id_cancha, c.id_sede, c.nombre_numero, c.techada, c.foto_url, c.superficie, c.estado, tc.nombre, c.equipamiento, tb.min_start, tb.max_start
                 """;
     }
 
     private void syncTarifas(int canchaId, CourtRequest request) {
         double precio = request.precioHora();
         double nocturno = request.precioHoraNoche() == null ? precio : request.precioHoraNoche();
+        String rawNightStart = request.horaInicioNoche() == null || request.horaInicioNoche().isBlank()
+                ? "18:00"
+                : request.horaInicioNoche().trim();
         LocalTime inicioNoche;
-        try { inicioNoche = LocalTime.parse(request.horaInicioNoche() == null ? "18:00" : request.horaInicioNoche()); }
+        try { inicioNoche = LocalTime.parse(rawNightStart); }
         catch (RuntimeException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hora nocturna invalida"); }
         if (!Double.isFinite(precio) || !Double.isFinite(nocturno) || precio < 0 || nocturno < 0
+                || inicioNoche.getSecond() != 0
                 || !inicioNoche.isAfter(LocalTime.of(8, 0)) || !inicioNoche.isBefore(LocalTime.of(23, 0))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tarifas o franja nocturna invalidas");
         }
@@ -647,9 +939,253 @@ public class VenueService extends JdbcSupport {
     }
 
     private boolean matchesLocation(VenueResponse venue, String ciudad, String distrito) {
-        boolean cityOk = ciudad == null || ciudad.isBlank() || normalize(venue.ciudad()).equals(normalize(ciudad));
-        boolean districtOk = distrito == null || distrito.isBlank() || normalize(venue.distrito()).equals(normalize(distrito));
+        boolean cityOk = ciudad == null || ciudad.isBlank() || foldText(venue.ciudad()).equals(foldText(ciudad));
+        boolean districtOk = distrito == null || distrito.isBlank() || foldText(venue.distrito()).equals(foldText(distrito));
         return cityOk && districtOk;
+    }
+
+    private boolean matchesSport(VenueResponse venue, String deporte) {
+        if (deporte == null || deporte.isBlank() || "all".equalsIgnoreCase(deporte.trim())) {
+            return true;
+        }
+        String needle = expandSportQuery(deporte);
+        return venue.canchas().stream()
+                .filter(CourtDto::disponible)
+                .anyMatch(c -> {
+                    String candidate = foldText((c.formato() == null ? "" : c.formato()) + " " + (c.tipo() == null ? "" : c.tipo()));
+                    return candidate.contains(needle) || needle.contains(candidate);
+                });
+    }
+
+    private static String expandSportQuery(String raw) {
+        String folded = foldText(raw).replace('-', ' ');
+        return switch (folded) {
+            case "f5", "futbol 5" -> "futbol 5";
+            case "f6", "futbol 6" -> "futbol 6";
+            case "f7", "futbol 7" -> "futbol 7";
+            case "f8", "futbol 8" -> "futbol 8";
+            case "f9", "futbol 9" -> "futbol 9";
+            case "f11", "futbol 11" -> "futbol 11";
+            case "playa", "futbol playa" -> "futbol playa";
+            default -> folded;
+        };
+    }
+
+    private static String foldText(String raw) {
+        if (raw == null) return "";
+        String decomposed = Normalizer.normalize(raw.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+        return decomposed.replaceAll("\\p{M}", "").replaceAll("\\s+", " ");
+    }
+
+    private LocalDate parseOptionalDate(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return LocalDate.parse(raw.trim());
+        } catch (RuntimeException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha debe tener formato YYYY-MM-DD");
+        }
+    }
+
+    private Integer parseOptionalHour(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String clean = raw.trim();
+        try {
+            if (clean.matches("^\\d{1,2}$")) {
+                int h = Integer.parseInt(clean);
+                if (h < 0 || h > 23) throw new IllegalArgumentException();
+                return h;
+            }
+            LocalTime parsed = LocalTime.parse(clean.length() == 4 ? "0" + clean : clean);
+            return parsed.getHour();
+        } catch (RuntimeException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora debe tener formato HH:mm (00:00 a 23:00)");
+        }
+    }
+
+    private record VenueScheduleRow(int sedeId, int dayOfWeek, int openHour, int closeHour, boolean active) {}
+    private record OccupiedSlotRow(int courtId, LocalDate date, LocalTime start, LocalTime end) {}
+    private record BlockSlotRow(int courtId, LocalDateTime start, LocalDateTime end) {}
+
+    private List<VenueResponse> enrichAndFilterAvailability(
+            List<VenueResponse> venues, LocalDate today, LocalDate targetDate, Integer targetHour) {
+        List<Integer> sedeIds = venues.stream().map(v -> Integer.parseInt(v.id())).toList();
+        List<Integer> courtIds = venues.stream()
+                .flatMap(v -> v.canchas().stream())
+                .filter(CourtDto::disponible)
+                .map(c -> Integer.parseInt(c.id()))
+                .toList();
+        if (courtIds.isEmpty()) {
+            return targetDate != null ? List.of() : venues;
+        }
+
+        String sedePlaceholders = String.join(",", sedeIds.stream().map(id -> "?").toList());
+        Map<Integer, List<VenueScheduleRow>> schedulesBySede = new HashMap<>();
+        jdbc.query(
+                "select id_sede, dia_semana, apertura, cierre, estado from tipo_horario where id_sede in (" + sedePlaceholders + ")",
+                rs -> {
+                    Time ap = rs.getTime("apertura");
+                    Time ci = rs.getTime("cierre");
+                    int openH = ap == null ? 8 : ap.toLocalTime().getHour();
+                    int closeRaw = ci == null ? 23 : ci.toLocalTime().getHour();
+                    int closeH = (closeRaw == 0 || closeRaw < openH) ? 24 : closeRaw;
+                    VenueScheduleRow row = new VenueScheduleRow(
+                            rs.getInt("id_sede"),
+                            rs.getInt("dia_semana"),
+                            openH,
+                            closeH,
+                            !"I".equalsIgnoreCase(rs.getString("estado")));
+                    schedulesBySede.computeIfAbsent(row.sedeId(), k -> new ArrayList<>()).add(row);
+                },
+                sedeIds.toArray());
+
+        LocalDate minDate = (targetDate != null && targetDate.isBefore(today)) ? targetDate : today;
+        LocalDate maxDate = (targetDate != null && targetDate.isAfter(today)) ? targetDate : today;
+        String courtPlaceholders = String.join(",", courtIds.stream().map(id -> "?").toList());
+
+        List<Object> bookingArgs = new ArrayList<>(courtIds);
+        bookingArgs.add(minDate);
+        bookingArgs.add(maxDate);
+        Map<Integer, List<OccupiedSlotRow>> bookingsByCourt = new HashMap<>();
+        jdbc.query("""
+                        select r.id_cancha, r.fecha_reserva, r.hora_inicio, r.hora_fin
+                        from reserva r
+                        join estado_reserva er on er.id_estado_reserva = r.id_estado_reserva
+                        where r.id_cancha in (""" + courtPlaceholders + """
+                        )
+                          and r.fecha_reserva between ? and ?
+                          and r.estado = 'A'
+                          and er.estado = 'A'
+                          and (lower(er.nombre) like '%pend%' or lower(er.nombre) like '%confirm%' or lower(er.nombre) like '%aprob%' or lower(er.nombre) like '%complet%' or lower(er.nombre) like '%final%' or lower(er.nombre) like '%jug%')
+                        """,
+                rs -> {
+                    LocalDate f = rs.getObject("fecha_reserva", LocalDate.class);
+                    Time hi = rs.getTime("hora_inicio");
+                    Time hf = rs.getTime("hora_fin");
+                    if (f != null && hi != null && hf != null) {
+                        int cId = rs.getInt("id_cancha");
+                        bookingsByCourt.computeIfAbsent(cId, k -> new ArrayList<>())
+                                .add(new OccupiedSlotRow(cId, f, hi.toLocalTime(), hf.toLocalTime()));
+                    }
+                },
+                bookingArgs.toArray());
+
+        List<Object> blockArgs = new ArrayList<>(courtIds);
+        blockArgs.add(maxDate.plusDays(1).atStartOfDay());
+        blockArgs.add(minDate.atStartOfDay());
+        Map<Integer, List<BlockSlotRow>> blocksByCourt = new HashMap<>();
+        jdbc.query("""
+                        select id_cancha, fecha_inicio, fecha_fin
+                        from bloqueo_mantenimiento
+                        where id_cancha in (""" + courtPlaceholders + """
+                        )
+                          and estado = 'A'
+                          and fecha_inicio < ?
+                          and fecha_fin > ?
+                        """,
+                rs -> {
+                    LocalDateTime fi = toLocalDateTime(rs, "fecha_inicio");
+                    LocalDateTime ff = toLocalDateTime(rs, "fecha_fin");
+                    if (fi != null && ff != null) {
+                        int cId = rs.getInt("id_cancha");
+                        blocksByCourt.computeIfAbsent(cId, k -> new ArrayList<>())
+                                .add(new BlockSlotRow(cId, fi, ff));
+                    }
+                },
+                blockArgs.toArray());
+
+        int currentHourToday = LocalTime.now(clock).getHour();
+        List<VenueResponse> output = new ArrayList<>();
+        for (VenueResponse v : venues) {
+            int sedeId = Integer.parseInt(v.id());
+            List<VenueScheduleRow> schedules = schedulesBySede.getOrDefault(sedeId, List.of());
+            int freeToday = countFreeHoursForDate(
+                    v.canchas(), schedules, bookingsByCourt, blocksByCourt, today, today, currentHourToday, null);
+
+            if (targetDate != null) {
+                int freeTarget = countFreeHoursForDate(
+                        v.canchas(), schedules, bookingsByCourt, blocksByCourt, targetDate, today, currentHourToday, targetHour);
+                if (freeTarget <= 0) {
+                    continue;
+                }
+            }
+
+            output.add(new VenueResponse(
+                    v.id(), v.ownerId(), v.nombre(), v.direccion(), v.distrito(), v.ciudad(),
+                    v.descripcion(), v.portadaUrl(), v.latitud(), v.longitud(), v.rating(),
+                    v.telefono(), v.tarifaBase(), v.fotos(), v.amenidades(), v.canchas(),
+                    v.estadoVerificacion(), v.verificada(),
+                    v.resenasCount(), freeToday > 0, freeToday));
+        }
+        return output;
+    }
+
+    private int countFreeHoursForDate(
+            List<CourtDto> courts,
+            List<VenueScheduleRow> schedules,
+            Map<Integer, List<OccupiedSlotRow>> bookingsByCourt,
+            Map<Integer, List<BlockSlotRow>> blocksByCourt,
+            LocalDate date,
+            LocalDate today,
+            int currentHourToday,
+            Integer specificHour) {
+        if (date.isBefore(today)) {
+            return 0;
+        }
+        int dayOfWeek = date.getDayOfWeek().getValue() % 7;
+        VenueScheduleRow matchedSchedule = schedules.stream()
+                .filter(s -> s.dayOfWeek() == dayOfWeek || (dayOfWeek == 0 && s.dayOfWeek() == 7))
+                .findFirst()
+                .orElse(null);
+        if (matchedSchedule != null && !matchedSchedule.active()) {
+            return 0;
+        }
+        int openH = matchedSchedule != null ? matchedSchedule.openHour() : 8;
+        int closeH = matchedSchedule != null ? matchedSchedule.closeHour() : 23;
+        int fromH = specificHour != null ? specificHour : openH;
+        int toH = specificHour != null ? specificHour + 1 : closeH;
+        if (specificHour != null && (specificHour < openH || specificHour >= closeH)) {
+            return 0;
+        }
+
+        int freeCount = 0;
+        for (CourtDto court : courts) {
+            if (!court.disponible()) continue;
+            int courtId = Integer.parseInt(court.id());
+            List<OccupiedSlotRow> bookings = bookingsByCourt.getOrDefault(courtId, List.of());
+            List<BlockSlotRow> blocks = blocksByCourt.getOrDefault(courtId, List.of());
+
+            for (int h = fromH; h < toH; h++) {
+                if (date.equals(today) && h <= currentHourToday) {
+                    continue;
+                }
+                if (isHourFree(date, h, bookings, blocks)) {
+                    freeCount++;
+                }
+            }
+        }
+        return freeCount;
+    }
+
+    private static boolean isHourFree(
+            LocalDate date, int hour, List<OccupiedSlotRow> bookings, List<BlockSlotRow> blocks) {
+        LocalTime slotStart = LocalTime.of(hour, 0);
+        LocalDateTime slotStartDt = date.atTime(slotStart);
+        LocalDateTime slotEndDt = slotStartDt.plusHours(1);
+
+        for (OccupiedSlotRow b : bookings) {
+            if (!b.date().equals(date)) continue;
+            LocalDateTime bStart = date.atTime(b.start());
+            LocalDateTime bEnd = !b.end().isAfter(b.start()) ? date.plusDays(1).atTime(b.end()) : date.atTime(b.end());
+            if (bStart.isBefore(slotEndDt) && bEnd.isAfter(slotStartDt)) {
+                return false;
+            }
+        }
+        for (BlockSlotRow blk : blocks) {
+            if (blk.start().isBefore(slotEndDt) && blk.end().isAfter(slotStartDt)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private String ciudad(int distritoId) {

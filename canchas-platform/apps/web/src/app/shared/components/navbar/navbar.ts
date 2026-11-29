@@ -4,14 +4,14 @@ import { Component, HostListener, computed, effect, inject, signal } from '@angu
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatBadgeModule } from '@angular/material/badge';
 import { AuthService } from '@core/auth/auth.service';
+import { VenueAlertsService } from '@core/services/venue-alerts.service';
 import { SearchOverlayComponent } from '../search-overlay/search-overlay';
 
 export interface UserMenuItem {
@@ -29,13 +29,12 @@ export interface UserMenuItem {
     RouterLink,
     RouterLinkActive,
     ThemeToggle,
-    MatFormFieldModule,
-    MatInputModule,
     MatIconModule,
     MatButtonModule,
     MatMenuModule,
     MatDividerModule,
     MatTooltipModule,
+    MatBadgeModule,
     SearchOverlayComponent,
   ],
   selector: 'app-navbar',
@@ -44,7 +43,9 @@ export interface UserMenuItem {
 })
 export class Navbar {
   private readonly auth = inject(AuthService);
+  private readonly alerts = inject(VenueAlertsService);
   private readonly router = inject(Router);
+  protected readonly unreadNotifications = this.alerts.unreadCount;
 
   protected readonly menuOpen = signal(false);
 
@@ -65,6 +66,7 @@ export class Navbar {
   protected readonly roleLabel = computed(() => {
     const u = this.user();
     if (!u) return 'Usuario';
+    if (u.verificacionDuenoRequerida) return 'Dueño · verificación requerida';
     const r = (u.rol || '').toLowerCase();
     if (r === 'superadmin') return 'Superadministrador';
     if (r === 'admin') return 'Administrador';
@@ -77,18 +79,12 @@ export class Navbar {
   protected readonly isOwner = computed(() => {
     const u = this.user();
     if (!u) return false;
-    return (
-      this.auth.isOwner() ||
-      u.rol === 'admin' ||
-      u.rol === 'dueno' ||
-      (u.correo || u.email || '').includes('dueno') ||
-      (u.correo || u.email || '').includes('admin') ||
-      u.nombre?.toLowerCase().includes('dueño')
-    );
+    return this.auth.isOwner();
   });
 
   protected readonly menuItems = computed<UserMenuItem[]>(() => {
     const items: UserMenuItem[] = [
+      { label: 'Mis notificaciones', icon: 'notifications', route: '/notificaciones' },
       { label: 'Mis reservas', icon: 'event_available', route: '/itinerario' },
       { label: 'Historial de pagos', icon: 'receipt_long', route: '/historial-pagos' },
       { label: 'Mi perfil', icon: 'person', route: '/perfil' },
@@ -99,6 +95,12 @@ export class Navbar {
         label: 'Panel de administración',
         icon: 'admin_panel_settings',
         route: '/admin',
+      });
+    } else if (this.user()?.verificacionDuenoRequerida) {
+      items.push({
+        label: 'Verificar acceso de dueño',
+        icon: 'verified_user',
+        route: '/registrar-sede',
       });
     }
     items.push(

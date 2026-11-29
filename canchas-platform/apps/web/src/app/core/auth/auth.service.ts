@@ -2,14 +2,20 @@ import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http
 import { DestroyRef, Injectable, NgZone, inject, signal, computed } from '@angular/core';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { catchError, map, timeout } from 'rxjs/operators';
-import { googleOAuthClient, supabase } from '../supabase/client';
 import type { User } from '@shared/models/user.model';
 import { environment } from '../../../environments/environment';
 
 type UserRole = User['rol'];
 interface BackendAuthResponse {
   token: string;
-  user: { id: string; nombre: string; email: string; telefono?: string; rol: string };
+  user: {
+    id: string;
+    nombre: string;
+    email: string;
+    telefono?: string;
+    rol: string;
+    verificacionDuenoRequerida?: boolean;
+  };
 }
 interface StoredSession extends BackendAuthResponse {
   rememberMe?: boolean;
@@ -223,16 +229,17 @@ export class AuthService {
 
   async logout(): Promise<void> {
     this.clearSession();
-    if (environment.googleAuthEnabled) {
-      sessionStorage.removeItem('canchero-google-pending');
-      try {
-        await googleOAuthClient().auth.signOut({ scope: 'local' });
-      } catch {
-        /* No persistent Google session. */
-      }
-    }
-    // Cerrar tambien sesiones Supabase antiguas, sin usarlas como acceso alternativo.
     try {
+      const { googleOAuthClient, supabase } = await import('../supabase/client');
+      if (environment.googleAuthEnabled) {
+        sessionStorage.removeItem('canchero-google-pending');
+        try {
+          await googleOAuthClient().auth.signOut({ scope: 'local' });
+        } catch {
+          /* No persistent Google session. */
+        }
+      }
+      // Cerrar tambien sesiones Supabase antiguas, sin usarlas como acceso alternativo.
       await supabase.auth.signOut();
     } catch {
       /* La sesion local ya esta cerrada. */
@@ -391,6 +398,7 @@ export class AuthService {
       email: user.email,
       telefono: user.telefono ?? '',
       rol: this.mapRoleName(user.rol),
+      verificacionDuenoRequerida: user.verificacionDuenoRequerida === true,
     };
   }
 

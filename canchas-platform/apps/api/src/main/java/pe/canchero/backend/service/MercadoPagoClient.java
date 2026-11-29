@@ -8,11 +8,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Checkout Pro Preferences API: ninguna tarjeta, CVV o token de acceso pasa por Angular. */
+/** Cliente del proveedor. El servidor recibe tokens efimeros del Brick, nunca PAN ni CVV. */
 @Component
 public class MercadoPagoClient {
     private final MercadoPagoSettings settings;
@@ -27,11 +28,20 @@ public class MercadoPagoClient {
         if(!id.matches("[0-9]{1,30}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Identificador de pago invalido");
         return request("/v1/payments/"+id,null);
     }
-    private JsonNode request(String path,Map<String,Object> payload) {
+    public JsonNode account() { return request("/users/me",null); }
+    public JsonNode createCardPayment(Map<String,Object> payload,String idempotencyKey) {
+        return request("/v1/payments",payload,idempotencyKey);
+    }
+    public JsonNode findCardPayments(UUID root) {
+        return request("/v1/payments/search?external_reference="+root+"&sort=date_created&criteria=desc&limit=30",null);
+    }
+    private JsonNode request(String path,Map<String,Object> payload) { return request(path,payload,null); }
+    private JsonNode request(String path,Map<String,Object> payload,String idempotencyKey) {
         if(!settings.configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Mercado Pago de prueba aun no esta configurado");
         try {
             var builder=HttpRequest.newBuilder(URI.create("https://api.mercadopago.com"+path)).timeout(Duration.ofSeconds(12))
                     .header("Authorization","Bearer "+settings.accessToken()).header("Content-Type","application/json");
+            if(idempotencyKey!=null)builder.header("X-Idempotency-Key",idempotencyKey);
             if(payload==null)builder.GET();else builder.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)));
             var response=http.send(builder.build(),HttpResponse.BodyHandlers.ofString());
             if(response.statusCode()<200 || response.statusCode()>=300)

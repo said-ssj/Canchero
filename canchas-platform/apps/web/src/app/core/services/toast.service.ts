@@ -1,9 +1,12 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 @Injectable({
   providedIn: 'root',
 })
 export class ToastService {
+  private readonly snackBar = inject(MatSnackBar);
+
   readonly message = signal('');
   readonly visible = signal(false);
   private timeout?: ReturnType<typeof setTimeout>;
@@ -15,6 +18,12 @@ export class ToastService {
     if (this.timeout) {
       clearTimeout(this.timeout);
     }
+    this.snackBar.open(msg, 'Cerrar', {
+      duration: durationMs,
+      horizontalPosition: 'end',
+      verticalPosition: 'bottom',
+      panelClass: ['cn-snackbar'],
+    });
     this.timeout = setTimeout(() => {
       this.visible.set(false);
     }, durationMs);
@@ -25,5 +34,6 @@ export class ToastService {
       clearTimeout(this.timeout);
     }
     this.visible.set(false);
+    this.snackBar.dismiss();
   }
 }

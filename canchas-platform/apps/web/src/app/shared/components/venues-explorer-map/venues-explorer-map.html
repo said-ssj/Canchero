@@ -1,0 +1,88 @@
+<div class="explorer-map-shell">
+  <app-approximate-location />
+  @if (location.area()) {
+    <section class="nearby-venues" aria-label="Sedes cercanas a tu zona">
+      @if (nearbyVenues().length) {
+        <strong>Cerca de tu zona</strong>
+        @for (venue of nearbyVenues(); track venue.id) {
+          <a mat-stroked-button [routerLink]="['/sedes', venue.id]"
+            >{{ venue.nombre }} · {{ venue.ciudad }}</a
+          >
+        }
+      } @else {
+        <p>
+          No encontramos sedes con coordenadas a menos de 100 km de tu zona. Puedes explorar el
+          resto del mapa.
+        </p>
+      }
+    </section>
+  }
+  @if (showZoneFilter() && zoneOptions().length > 1) {
+    <div class="explorer-map-toolbar">
+      <div class="zone-filter-group" role="group" aria-label="Filtrar mapa por zona">
+        @for (zone of zoneOptions(); track zone.id) {
+          <button
+            mat-stroked-button
+            type="button"
+            class="zone-chip-btn"
+            [class.is-active]="selectedZone() === zone.id"
+            [attr.aria-pressed]="selectedZone() === zone.id"
+            (click)="selectZone(zone.id)"
+          >
+            <span class="zone-label">{{ zone.label }}</span>
+            <span class="zone-count">{{ zone.count }}</span>
+          </button>
+        }
+      </div>
+
+      <p class="map-count-note" aria-live="polite">
+        <mat-icon aria-hidden="true">pin_drop</mat-icon>
+        <span>
+          {{ visibleVenues().length }}
+          {{ visibleVenues().length === 1 ? 'sede en el mapa' : 'sedes en el mapa' }}
+        </span>
+      </p>
+    </div>
+  }
+
+  <p id="mapZoomHelp" class="map-zoom-help">
+    Acerca con la rueda, los controles +/− o el teclado mientras estás sobre el mapa.
+  </p>
+  <div class="explorer-map-stage" [style.height]="height()">
+    <div
+      #mapContainer
+      tabindex="0"
+      role="region"
+      aria-describedby="mapZoomHelp"
+      (mouseenter)="mapHovered = true"
+      (mouseleave)="mapHovered = false"
+      class="explorer-map-canvas"
+      aria-label="Mapa interactivo de sedes deportivas en OpenStreetMap"
+    ></div>
+
+    @if (mapLoadError()) {
+      <div class="map-overlay-state" role="status">
+        <mat-icon aria-hidden="true">map</mat-icon>
+        <h3>No pudimos cargar el mapa interactivo</h3>
+        <p>Puedes seguir explorando todas las sedes desde nuestro listado completo.</p>
+        <a mat-flat-button routerLink="/sedes">Ver listado de sedes</a>
+      </div>
+    } @else if (mappableVenues().length === 0) {
+      <div class="map-overlay-state" role="status">
+        <mat-icon aria-hidden="true">location_off</mat-icon>
+        <h3>Aún no hay ubicaciones georreferenciadas</h3>
+        <p>Las sedes activas aparecerán aquí en cuanto registren sus coordenadas.</p>
+        <a mat-stroked-button routerLink="/sedes">Explorar sedes por distrito</a>
+      </div>
+    } @else if (visibleVenues().length === 0) {
+      <div class="map-overlay-state" role="status">
+        <mat-icon aria-hidden="true">explore_off</mat-icon>
+        <h3>No hay sedes con mapa en esta zona</h3>
+        <p>Prueba eligiendo otra zona de Lima o visualiza todas las sedes disponibles.</p>
+        <button mat-flat-button type="button" (click)="selectZone('all')">
+          Ver todas las zonas
+        </button>
+      </div>
+    }
+  </div>
+</div>

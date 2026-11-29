@@ -423,3 +423,58 @@
   line-height: 32px !important;
   color: var(--muted, #94a3b8) !important;
 }
+
+.verified-reviews-note {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(5, 128, 70, 0.08);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.verified-reviews-note .material-symbols-outlined {
+  color: var(--primary, #058046);
+}
+
+.review-author-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(5, 128, 70, 0.12);
+  color: #058046;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.review-verified-pill .icon-14 {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+}
+
+.review-court-tag {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+:host-context(.dark-theme) .verified-reviews-note {
+  background: rgba(16, 185, 129, 0.12);
+}
+
+:host-context(.dark-theme) .review-verified-pill {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}

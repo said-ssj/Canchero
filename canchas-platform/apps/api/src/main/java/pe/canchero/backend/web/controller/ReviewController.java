@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import pe.canchero.backend.service.BookingService;
 import pe.canchero.backend.web.dto.AuthUserDto;
 import pe.canchero.backend.web.dto.ErrorResponse;
+import pe.canchero.backend.web.dto.ReviewEligibilityResponse;
 import pe.canchero.backend.web.dto.ReviewRequest;
 import pe.canchero.backend.web.dto.ReviewResponse;
 
@@ -37,6 +38,17 @@ public class ReviewController {
     @GetMapping("/court/{canchaId}")
     public ResponseEntity<List<ReviewResponse>> byCourt(@PathVariable int canchaId) {
         return ResponseEntity.ok(data.listReviewsByCourt(canchaId));
+    }
+
+    @GetMapping("/sede/{sedeId}/eligibility")
+    public ResponseEntity<ReviewEligibilityResponse> eligibility(
+            @PathVariable int sedeId,
+            HttpServletRequest httpRequest) {
+        Object rawUser = httpRequest.getAttribute("auth.user");
+        if (!(rawUser instanceof AuthUserDto authUser)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debes iniciar sesión para consultar elegibilidad");
+        }
+        return ResponseEntity.ok(data.getReviewEligibility(sedeId, authUser));
     }
 
     @PostMapping

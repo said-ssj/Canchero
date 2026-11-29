@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class AuthControllerTest {
     private static class UnavailableData extends AuthService {
         int reads;
@@ -43,6 +44,17 @@ class AuthControllerTest {
                 .content("{\"email\":\"dueno@canchero.pe\",\"password\":\"unit-test-only\"}"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.message").value("No se pudo validar la cuenta con la base de datos. Intentalo nuevamente."));
+    }
+
+    @Test
+    void logsOnlySqlStateWithoutPrivateDatabaseDetails(org.springframework.boot.test.system.CapturedOutput output) {
+        var controller = new AuthController(data, new AuthTokenService("unit-test-only-secret"),
+                new LoginIpLimiter(), new MailService("", "test@canchero.pe", "http://localhost"));
+        controller.databaseUnavailable(new org.springframework.dao.DataAccessResourceFailureException(
+                "PRIVATE-SQL-AND-EMAIL", new java.sql.SQLException("PRIVATE-DB-PASSWORD", "42501")));
+        org.junit.jupiter.api.Assertions.assertTrue(output.getAll().contains("SQLState=42501"));
+        org.junit.jupiter.api.Assertions.assertFalse(output.getAll().contains("PRIVATE-SQL-AND-EMAIL"));
+        org.junit.jupiter.api.Assertions.assertFalse(output.getAll().contains("PRIVATE-DB-PASSWORD"));
     }
 
     @Test

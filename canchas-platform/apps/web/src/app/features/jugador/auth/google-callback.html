@@ -1,5 +1,5 @@
 <main class="container callback-page">
-  <section class="card callback-card" aria-labelledby="google-title">
+  <mat-card appearance="outlined" class="card callback-card" aria-labelledby="google-title">
     <h1 id="google-title">Continuar con Google</h1>
     @if (busy()) {
       <div class="cn-loader" role="status">
@@ -27,6 +27,7 @@
               required
             />
             <button
+              mat-icon-button
               matSuffix
               type="button"
               class="visibility-button"
@@ -34,9 +35,9 @@
               [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
               (click)="showPassword.set(!showPassword())"
             >
-              <span class="material-symbols-outlined" aria-hidden="true">{{
+              <mat-icon aria-hidden="true">{{
                 showPassword() ? 'visibility_off' : 'visibility'
-              }}</span>
+              }}</mat-icon>
             </button>
           </mat-form-field>
         </div>
@@ -54,6 +55,7 @@
               [attr.aria-describedby]="mismatch() ? 'google-password-mismatch' : null"
             />
             <button
+              mat-icon-button
               matSuffix
               type="button"
               class="visibility-button"
@@ -63,9 +65,9 @@
               "
               (click)="showConfirmation.set(!showConfirmation())"
             >
-              <span class="material-symbols-outlined" aria-hidden="true">{{
+              <mat-icon aria-hidden="true">{{
                 showConfirmation() ? 'visibility_off' : 'visibility'
-              }}</span>
+              }}</mat-icon>
             </button>
           </mat-form-field>
           @if (mismatch()) {
@@ -75,10 +77,12 @@
           }
         </div>
         <div class="actions">
-          <button class="btn primary" type="submit" [disabled]="busy()">Vincular cuenta</button>
+          <button mat-flat-button class="btn primary" type="submit" [disabled]="busy()">
+            Vincular cuenta
+          </button>
         </div>
       </form>
     }
     <a class="back-link" routerLink="/login">Volver al inicio de sesión</a>
-  </section>
+  </mat-card>
 </main>

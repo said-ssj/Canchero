@@ -1,0 +1,698 @@
+<section class="verification-shell">
+  <header class="verification-head">
+    <div>
+      <a routerLink="/" mat-button>
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>
+        Volver al inicio
+      </a>
+      <h1>Registro y verificación de dueño</h1>
+      <p class="subtitle">
+        Proceso anti-fraude de 5 capas para garantizar sedes reales y proteger los pagos de
+        jugadores y propietarios.
+      </p>
+    </div>
+
+    @if (application(); as app) {
+      <span
+        class="status-badge"
+        [class.is-verified]="app.status === 'VERIFICADA'"
+        [class.is-review]="app.status === 'EN_REVISION'"
+        [class.is-suspended]="app.status === 'SUSPENDIDA' || app.status === 'RECHAZADA'"
+      >
+        {{ statusBadgeText() }}
+      </span>
+    }
+  </header>
+
+  @if (auth.currentUser()?.verificacionDuenoRequerida) {
+    <div class="alert-box is-warning" role="status">
+      <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
+      <div>
+        <strong>Tu acceso de dueño requiere verificación</strong>
+        <p>
+          Tu cuenta conserva el rol de dueño registrado. El panel de administración requiere una
+          aprobación vigente. Completa o consulta tu solicitud aquí; tus reservas y pases siguen
+          disponibles.
+        </p>
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="loading-box" aria-busy="true">
+      <mat-spinner diameter="40"></mat-spinner>
+      <span>Cargando solicitud de verificación…</span>
+    </div>
+  } @else if (application(); as app) {
+    @if (error(); as errMsg) {
+      <div class="alert-box is-error" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ errMsg }}</span>
+      </div>
+    }
+
+    @if (app.enDisputaDireccion) {
+      <div class="alert-box is-warning" role="alert">
+        <mat-icon aria-hidden="true">gavel</mat-icon>
+        <div>
+          <strong>Dirección en disputa</strong>
+          <p>
+            Esta dirección fue reclamada por otra cuenta. Ambas sedes permanecen suspendidas
+            mientras nuestro equipo revisa la documentación legal de propiedad o alquiler.
+          </p>
+        </div>
+      </div>
+    }
+
+    @if (app.motivoDecision && (app.status === 'RECHAZADA' || app.status === 'SUSPENDIDA')) {
+      <div class="alert-box is-warning" role="status">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <div>
+          <strong>Observación del equipo de revisión:</strong>
+          <p>{{ app.motivoDecision }}</p>
+        </div>
+      </div>
+    }
+
+    @if (app.status === 'VERIFICADA') {
+      <mat-card appearance="outlined" class="verified-summary-card">
+        <mat-card-content>
+          <div class="verified-summary">
+            <mat-icon class="verified-icon" aria-hidden="true">verified</mat-icon>
+            <div>
+              <h2>Sede verificada y activa</h2>
+              <p>
+                Tu complejo <strong>{{ app.nombreSede }}</strong> ya puede mostrarse con la insignia
+                <strong>Cancha verificada</strong>. Próxima re-verificación anual:
+                <strong>{{ app.proximaReverificacionEn | date: 'dd/MM/yyyy' }}</strong
+                >.
+              </p>
+              <a mat-flat-button color="primary" routerLink="/admin/sedes">Ir al panel de sede</a>
+            </div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    }
+
+    <mat-card appearance="outlined">
+      <mat-stepper [linear]="false" #stepper>
+        <!-- PASO 1: IDENTIDAD -->
+        <mat-step label="1. Identidad">
+          <div class="step-grid">
+            <h2>Capa 1: ¿Quién es la persona o empresa responsable?</h2>
+
+            <mat-button-toggle-group
+              [(ngModel)]="tipoTitular"
+              [disabled]="isReadOnly()"
+              aria-label="Tipo de titular"
+            >
+              <mat-button-toggle value="PERSONA_NATURAL">Persona natural</mat-button-toggle>
+              <mat-button-toggle value="EMPRESA">Empresa (RUC 20)</mat-button-toggle>
+            </mat-button-toggle-group>
+
+            <div class="two-cols">
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>DNI del representante / dueño (8 dígitos)</mat-label>
+                <input
+                  matInput
+                  [(ngModel)]="dni"
+                  maxlength="8"
+                  [disabled]="isReadOnly()"
+                  required
+                />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Nombres y apellidos completos (según DNI)</mat-label>
+                <input matInput [(ngModel)]="nombresCompletos" [disabled]="isReadOnly()" required />
+              </mat-form-field>
+            </div>
+
+            @if (tipoTitular === 'EMPRESA') {
+              <div class="two-cols">
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>RUC SUNAT (11 dígitos)</mat-label>
+                  <input matInput [(ngModel)]="ruc" maxlength="11" [disabled]="isReadOnly()" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>Razón social exacta</mat-label>
+                  <input matInput [(ngModel)]="razonSocial" [disabled]="isReadOnly()" />
+                </mat-form-field>
+              </div>
+
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label
+                  >Actividad económica principal (debe incluir alquiler de instalaciones
+                  deportivas)</mat-label
+                >
+                <input matInput [(ngModel)]="rucActividadEconomica" [disabled]="isReadOnly()" />
+              </mat-form-field>
+            }
+
+            <div class="inline-actions">
+              <button
+                mat-stroked-button
+                type="button"
+                color="primary"
+                [disabled]="isReadOnly() || lookupLoading()"
+                (click)="checkIdentity()"
+              >
+                <mat-icon aria-hidden="true">fact_check</mat-icon>
+                {{ lookupLoading() ? 'Consultando...' : 'Validar DNI / RUC' }}
+              </button>
+              @if (identityResult(); as idRes) {
+                <span class="hint-pill">{{ idRes.message }}</span>
+              }
+            </div>
+
+            <!-- Verificación OTP Celular y Correo -->
+            <div class="two-cols">
+              <div class="otp-box">
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>Celular (WhatsApp / SMS)</mat-label>
+                  <input matInput [(ngModel)]="telefonoContacto" [disabled]="isReadOnly()" />
+                </mat-form-field>
+                <div class="otp-row">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="isReadOnly()"
+                    (click)="sendOtp('PHONE')"
+                  >
+                    Enviar código
+                  </button>
+                  <mat-form-field appearance="outline" class="otp-input">
+                    <mat-label>Código 6 dígitos</mat-label>
+                    <input
+                      matInput
+                      [(ngModel)]="phoneOtpCode"
+                      maxlength="6"
+                      [disabled]="isReadOnly()"
+                    />
+                  </mat-form-field>
+                  <button
+                    mat-flat-button
+                    type="button"
+                    color="primary"
+                    [disabled]="isReadOnly()"
+                    (click)="verifyOtp('PHONE')"
+                  >
+                    {{ app.telefonoVerificado ? 'Verificado' : 'Confirmar' }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="otp-box">
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>Correo de contacto</mat-label>
+                  <input
+                    matInput
+                    type="email"
+                    [(ngModel)]="correoContacto"
+                    [disabled]="isReadOnly()"
+                  />
+                </mat-form-field>
+                <div class="otp-row">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="isReadOnly()"
+                    (click)="sendOtp('EMAIL')"
+                  >
+                    Enviar código
+                  </button>
+                  <mat-form-field appearance="outline" class="otp-input">
+                    <mat-label>Código 6 dígitos</mat-label>
+                    <input
+                      matInput
+                      [(ngModel)]="emailOtpCode"
+                      maxlength="6"
+                      [disabled]="isReadOnly()"
+                    />
+                  </mat-form-field>
+                  <button
+                    mat-flat-button
+                    type="button"
+                    color="primary"
+                    [disabled]="isReadOnly()"
+                    (click)="verifyOtp('EMAIL')"
+                  >
+                    {{ app.correoVerificado ? 'Verificado' : 'Confirmar' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            @if (devOtpPreview(); as devCode) {
+              <p class="hint-pill">
+                Código de prueba (entorno local sin pasarela SMS): <strong>{{ devCode }}</strong>
+              </p>
+            }
+
+            <!-- Documentos Capa 1 usando Fase 2 (bucket sensible cifrado) -->
+            <div class="uploaders-grid">
+              <div>
+                <app-secure-file-uploader
+                  context="OWNER_VERIFICATION"
+                  [resourceId]="app.id"
+                  subType="dni_frente"
+                  label="DNI - Anverso (frente)"
+                  [disabled]="isReadOnly()"
+                  (uploadCompleted)="attachUploadedFile('archivoDniFrente', $event)"
+                />
+                @if (app.archivoDniFrente) {
+                  <span class="attached-ok">Adjunto verificado</span>
+                }
+              </div>
+
+              <div>
+                <app-secure-file-uploader
+                  context="OWNER_VERIFICATION"
+                  [resourceId]="app.id"
+                  subType="dni_reverso"
+                  label="DNI - Reverso"
+                  [disabled]="isReadOnly()"
+                  (uploadCompleted)="attachUploadedFile('archivoDniReverso', $event)"
+                />
+                @if (app.archivoDniReverso) {
+                  <span class="attached-ok">Adjunto verificado</span>
+                }
+              </div>
+
+              <div>
+                <app-secure-file-uploader
+                  context="OWNER_VERIFICATION"
+                  [resourceId]="app.id"
+                  subType="selfie_dni"
+                  label="Selfie sosteniendo tu DNI"
+                  [disabled]="isReadOnly()"
+                  (uploadCompleted)="attachUploadedFile('archivoSelfieDni', $event)"
+                />
+                @if (app.archivoSelfieDni) {
+                  <span class="attached-ok">Adjunto verificado</span>
+                }
+              </div>
+            </div>
+
+            <div class="step-footer">
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="isReadOnly() || saving()"
+                (click)="saveDraft(0)"
+              >
+                Guardar borrador
+              </button>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                matStepperNext
+                (click)="saveDraft(1, true)"
+              >
+                Siguiente: Relación con el local
+              </button>
+            </div>
+          </div>
+        </mat-step>
+
+        <!-- PASO 2: LOCAL -->
+        <mat-step label="2. Local">
+          <div class="step-grid">
+            <h2>Capa 2: Relación real con el local</h2>
+            <p class="hint-pill">
+              Los recibos de luz o agua <strong>no son prueba suficiente</strong> por sí solos. Sube
+              al menos uno de los documentos oficiales siguientes:
+            </p>
+
+            <mat-form-field appearance="outline" class="w-full">
+              <mat-label>Tipo de documento del local</mat-label>
+              <mat-select [(ngModel)]="tipoDocumentoLocal" [disabled]="isReadOnly()">
+                <mat-option value="LICENCIA_MUNICIPAL"
+                  >Licencia de funcionamiento municipal</mat-option
+                >
+                <mat-option value="TITULO_SUNARP"
+                  >Título de propiedad o partida de SUNARP</mat-option
+                >
+                <mat-option value="CONTRATO_ALQUILER">Contrato de alquiler vigente</mat-option>
+                <mat-option value="PODER_NOTARIAL">Poder notarial (si es representante)</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <app-secure-file-uploader
+              context="OWNER_VERIFICATION"
+              [resourceId]="app.id"
+              subType="documento_local"
+              label="Documento que acredita el local (PDF, DOCX o foto legible)"
+              [disabled]="isReadOnly()"
+              (uploadCompleted)="attachUploadedFile('archivoDocumentoLocal', $event)"
+            />
+            @if (app.archivoDocumentoLocal) {
+              <span class="attached-ok">Documento del local verificado</span>
+            }
+
+            <div class="step-footer">
+              <button mat-button type="button" matStepperPrevious>Atrás</button>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="isReadOnly() || saving()"
+                (click)="saveDraft(1)"
+              >
+                Guardar borrador
+              </button>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                matStepperNext
+                (click)="saveDraft(2, true)"
+              >
+                Siguiente: Existencia de cancha
+              </button>
+            </div>
+          </div>
+        </mat-step>
+
+        <!-- PASO 3: EXISTENCIA DE LA CANCHA -->
+        <mat-step label="3. Cancha y GPS">
+          <div class="step-grid">
+            <h2>Capa 3: Verificación física de la cancha</h2>
+
+            <div class="code-banner">
+              <mat-icon aria-hidden="true">qr_code_2</mat-icon>
+              <div>
+                <span>Tu código único anti-fraude:</span>
+                <strong>{{ app.codigoFotoUnico }}</strong>
+                <p>
+                  Escríbelo en un papel legible y tómale una foto dentro de la cancha para evitar
+                  fotos descargadas de internet.
+                </p>
+              </div>
+            </div>
+
+            <div class="two-cols">
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Nombre comercial de la sede</mat-label>
+                <input matInput [(ngModel)]="nombreSede" [disabled]="isReadOnly()" required />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Distrito</mat-label>
+                <input
+                  matInput
+                  [(ngModel)]="distritoDeclarado"
+                  [disabled]="isReadOnly()"
+                  required
+                />
+              </mat-form-field>
+            </div>
+
+            <mat-form-field appearance="outline" class="w-full">
+              <mat-label>Dirección exacta declarada</mat-label>
+              <input matInput [(ngModel)]="direccionDeclarada" [disabled]="isReadOnly()" required />
+            </mat-form-field>
+
+            <div class="two-cols">
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Enlace de Google Maps</mat-label>
+                <input matInput [(ngModel)]="googleMapsUrl" [disabled]="isReadOnly()" />
+              </mat-form-field>
+
+              <div class="gps-fields">
+                <mat-form-field appearance="outline">
+                  <mat-label>Latitud</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    step="0.000001"
+                    [(ngModel)]="latitudDeclarada"
+                    [disabled]="isReadOnly()"
+                  />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Longitud</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    step="0.000001"
+                    [(ngModel)]="longitudDeclarada"
+                    [disabled]="isReadOnly()"
+                  />
+                </mat-form-field>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="isReadOnly()"
+                  (click)="useBrowserGps()"
+                >
+                  Usar mi GPS
+                </button>
+              </div>
+            </div>
+
+            <div class="uploaders-grid">
+              <div>
+                <app-secure-file-uploader
+                  context="OWNER_VERIFICATION"
+                  [resourceId]="app.id"
+                  subType="foto_con_codigo"
+                  [label]="'Foto de la cancha con papel ' + app.codigoFotoUnico"
+                  [disabled]="isReadOnly()"
+                  (uploadCompleted)="attachUploadedFile('archivoFotoConCodigo', $event)"
+                />
+                @if (app.archivoFotoConCodigo) {
+                  <span class="attached-ok">Foto con código adjunta</span>
+                }
+              </div>
+
+              <div>
+                <app-secure-file-uploader
+                  context="OWNER_VERIFICATION"
+                  [resourceId]="app.id"
+                  subType="foto_cancha_gps"
+                  label="Foto original de la cancha con metadatos GPS (opcional si usas GPS)"
+                  [disabled]="isReadOnly()"
+                  (uploadCompleted)="attachUploadedFile('archivoFotoCanchaGps', $event)"
+                />
+                @if (app.gpsDistanciaMetros !== null) {
+                  <span class="hint-pill">
+                    Distancia GPS vs dirección: {{ app.gpsDistanciaMetros }} m ({{
+                      app.gpsDentroTolerancia
+                        ? 'dentro de tolerancia 250 m'
+                        : 'fuera de tolerancia'
+                    }})
+                  </span>
+                }
+              </div>
+            </div>
+
+            <mat-form-field appearance="outline" class="w-full">
+              <mat-label
+                >Propuesta de horario para videollamada corta (3 a 5 min recorriendo la
+                cancha)</mat-label
+              >
+              <input
+                matInput
+                type="datetime-local"
+                [(ngModel)]="videollamadaFechaLocal"
+                [disabled]="isReadOnly()"
+              />
+            </mat-form-field>
+
+            <div class="step-footer">
+              <button mat-button type="button" matStepperPrevious>Atrás</button>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="isReadOnly() || saving()"
+                (click)="saveDraft(2)"
+              >
+                Guardar borrador
+              </button>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                matStepperNext
+                (click)="saveDraft(3, true)"
+              >
+                Siguiente: Cuenta de cobro
+              </button>
+            </div>
+          </div>
+        </mat-step>
+
+        <!-- PASO 4: CUENTA BANCARIA O YAPE -->
+        <mat-step label="4. Cobros">
+          <div class="step-grid">
+            <h2>Capa 4: ¿A quién le pagamos?</h2>
+            <p class="hint-pill">
+              La cuenta bancaria o Yape debe estar a nombre exacto de la persona o empresa
+              verificada en el Paso 1. Si no coincide, la sede no se activará.
+            </p>
+
+            <mat-button-toggle-group [(ngModel)]="metodoCobro" [disabled]="isReadOnly()">
+              <mat-button-toggle value="CUENTA_BANCARIA">Cuenta bancaria / CCI</mat-button-toggle>
+              <mat-button-toggle value="YAPE">Yape del titular</mat-button-toggle>
+            </mat-button-toggle-group>
+
+            <div class="two-cols">
+              @if (metodoCobro === 'CUENTA_BANCARIA') {
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>Banco</mat-label>
+                  <input matInput [(ngModel)]="bancoNombre" [disabled]="isReadOnly()" />
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>Número de cuenta o CCI (se guarda cifrado/enmascarado)</mat-label>
+                  <input
+                    matInput
+                    [(ngModel)]="cuentaOCciRaw"
+                    [placeholder]="app.cuentaMasked || 'Ej. 002-193-000000000000-01'"
+                    [disabled]="isReadOnly()"
+                  />
+                </mat-form-field>
+              } @else {
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>Celular Yape</mat-label>
+                  <input matInput [(ngModel)]="yapeTelefono" [disabled]="isReadOnly()" />
+                </mat-form-field>
+              }
+            </div>
+
+            <div class="two-cols">
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Nombre o razón social del titular de la cuenta/Yape</mat-label>
+                <input
+                  matInput
+                  [(ngModel)]="titularCobroNombre"
+                  [disabled]="isReadOnly()"
+                  required
+                />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>DNI o RUC del titular de cobro</mat-label>
+                <input
+                  matInput
+                  [(ngModel)]="titularCobroDocumento"
+                  maxlength="11"
+                  [disabled]="isReadOnly()"
+                  required
+                />
+              </mat-form-field>
+            </div>
+
+            @if (app.titularCobroDocumento) {
+              <div
+                class="alert-box"
+                [class.is-warning]="!app.titularCoincide"
+                [class.is-ok]="app.titularCoincide"
+              >
+                <mat-icon aria-hidden="true">{{
+                  app.titularCoincide ? 'check_circle' : 'warning'
+                }}</mat-icon>
+                <span>
+                  {{
+                    app.titularCoincide
+                      ? 'Titularidad consistente con la Capa 1.'
+                      : 'El documento o nombre del titular de cobro no coincide con los datos de la Capa 1.'
+                  }}
+                </span>
+              </div>
+            }
+
+            <div class="step-footer">
+              <button mat-button type="button" matStepperPrevious>Atrás</button>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="isReadOnly() || saving()"
+                (click)="saveDraft(3)"
+              >
+                Guardar borrador y validar titular
+              </button>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                matStepperNext
+                (click)="saveDraft(4, true)"
+              >
+                Siguiente: Declaración jurada
+              </button>
+            </div>
+          </div>
+        </mat-step>
+
+        <!-- PASO 5: PROTECCIÓN DEL DINERO Y DECLARACIÓN JURADA -->
+        <mat-step label="5. Envío y declaración">
+          <div class="step-grid">
+            <h2>Capa 5: Protección de pagos y declaración jurada</h2>
+
+            <mat-card appearance="outlined" class="legal-notice-card">
+              <mat-card-content>
+                <span class="legal-tag"
+                  >Borrador sujeto a revisión de un abogado (Ley N.° 29733 y retenciones)</span
+                >
+                <ul>
+                  <li>
+                    <strong>Saldo interno:</strong> su disponibilidad se calcula después del
+                    partido. Este registro no acredita una transferencia al dueño ni una retención
+                    de dinero en Mercado Pago.
+                  </li>
+                  <li>
+                    <strong>Reclamos:</strong> una incidencia bloquea la liquidación interna durante
+                    la revisión. Una devolución aprobada queda pendiente hasta que Mercado Pago
+                    confirme que fue realizada.
+                  </li>
+                  <li>
+                    <strong>Una dirección, un dueño:</strong> si otra cuenta reclama la misma
+                    dirección física, ambas quedarán suspendidas hasta resolver la disputa.
+                  </li>
+                  <li>
+                    <strong>Re-verificación anual:</strong> la vigencia de la insignia "Cancha
+                    verificada" requiere validación periódica.
+                  </li>
+                </ul>
+
+                <mat-checkbox [(ngModel)]="declaracionJuradaAceptada" [disabled]="isReadOnly()">
+                  Declaro bajo juramento que toda la información y documentos presentados son
+                  auténticos, acepto las penalidades y bloqueos por falsedad, y autorizo el
+                  tratamiento de datos personales conforme a la política pendiente de revisión
+                  legal.
+                </mat-checkbox>
+              </mat-card-content>
+            </mat-card>
+
+            @if (submitting() || saving()) {
+              <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+            }
+
+            <div class="step-footer">
+              <button mat-button type="button" matStepperPrevious>Atrás</button>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="isReadOnly() || saving()"
+                (click)="saveDraft(4)"
+              >
+                Guardar borrador
+              </button>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                [disabled]="isReadOnly() || submitting()"
+                (click)="submitApplication()"
+              >
+                <mat-icon aria-hidden="true">send</mat-icon>
+                Enviar solicitud a revisión
+              </button>
+            </div>
+          </div>
+        </mat-step>
+      </mat-stepper>
+    </mat-card>
+  }
+</section>

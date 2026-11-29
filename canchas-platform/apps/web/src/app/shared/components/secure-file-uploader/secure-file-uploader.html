@@ -1,0 +1,142 @@
+<div class="secure-uploader" role="region" [attr.aria-label]="label">
+  <div
+    class="dropzone"
+    [class.is-drag-active]="dragActive()"
+    [class.is-disabled]="!canAddMore()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave()"
+    (drop)="onDrop($event)"
+  >
+    <input
+      #fileInput
+      type="file"
+      class="visually-hidden-input"
+      [attr.accept]="acceptAttr"
+      [multiple]="maxFiles() > 1"
+      [disabled]="!canAddMore()"
+      [attr.aria-label]="label"
+      (change)="onFilesSelected(fileInput)"
+    />
+
+    <mat-icon class="dropzone-icon" aria-hidden="true">cloud_upload</mat-icon>
+
+    <div class="dropzone-copy">
+      <strong class="dropzone-title">{{ label }}</strong>
+      <span class="dropzone-subtitle">{{ helperText }}</span>
+      <span class="dropzone-counter"> {{ activeCount() }} / {{ maxFiles() }} archivos </span>
+    </div>
+
+    <button
+      mat-stroked-button
+      type="button"
+      color="primary"
+      [disabled]="!canAddMore()"
+      (click)="fileInput.click()"
+    >
+      <mat-icon aria-hidden="true">attach_file</mat-icon>
+      Elegir archivo
+    </button>
+  </div>
+
+  @if (limitWarning(); as warning) {
+    <p class="uploader-alert" role="status" aria-live="polite">
+      <mat-icon aria-hidden="true">warning</mat-icon>
+      <span>{{ warning }}</span>
+    </p>
+  }
+
+  @if (uploads().length > 0) {
+    <ul class="upload-list" aria-live="polite">
+      @for (item of uploads(); track item.id) {
+        <li class="upload-item-wrap">
+          <mat-card appearance="outlined" class="upload-card">
+            <div class="upload-row">
+              <div class="preview-box">
+                @if (item.previewUrl) {
+                  <img
+                    [src]="item.previewUrl"
+                    [alt]="'Vista previa de ' + item.file.name"
+                    class="preview-thumb"
+                  />
+                } @else {
+                  <mat-icon class="doc-icon" aria-hidden="true">
+                    {{
+                      item.file.name.toLowerCase().endsWith('.pdf')
+                        ? 'picture_as_pdf'
+                        : 'description'
+                    }}
+                  </mat-icon>
+                }
+              </div>
+
+              <div class="upload-meta">
+                <div class="upload-title-row">
+                  <span class="file-name" [title]="item.file.name">{{ item.file.name }}</span>
+                  <span class="file-size">{{ formatBytes(item.file.size) }}</span>
+                </div>
+
+                <div class="upload-status-row">
+                  <span
+                    class="status-pill"
+                    [class.is-clean]="item.status() === 'clean'"
+                    [class.is-rejected]="item.status() === 'rejected' || item.status() === 'error'"
+                    [class.is-cancelled]="item.status() === 'cancelled'"
+                  >
+                    {{ statusLabel(item) }}
+                  </span>
+                </div>
+
+                @if (item.status() === 'uploading' || item.status() === 'validating') {
+                  <mat-progress-bar
+                    mode="determinate"
+                    [value]="item.progress()"
+                    color="primary"
+                    aria-label="Progreso de carga"
+                  ></mat-progress-bar>
+                } @else if (item.status() === 'scanning') {
+                  <mat-progress-bar
+                    mode="indeterminate"
+                    color="accent"
+                    aria-label="Analizando seguridad del archivo"
+                  ></mat-progress-bar>
+                }
+
+                @if (item.error(); as errText) {
+                  <p class="item-error" role="alert">{{ errText }}</p>
+                }
+              </div>
+
+              <div class="upload-actions">
+                @if (
+                  item.status() === 'uploading' ||
+                  item.status() === 'validating' ||
+                  item.status() === 'scanning'
+                ) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="cancelUpload(item)"
+                    matTooltip="Cancelar subida"
+                    [attr.aria-label]="'Cancelar subida de ' + item.file.name"
+                  >
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                  </button>
+                } @else {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="removeItem(item)"
+                    matTooltip="Quitar archivo"
+                    [attr.aria-label]="'Quitar ' + item.file.name"
+                  >
+                    <mat-icon aria-hidden="true">delete_outline</mat-icon>
+                  </button>
+                }
+              </div>
+            </div>
+          </mat-card>
+        </li>
+      }
+    </ul>
+  }
+</div>

@@ -63,6 +63,17 @@ export function weatherDescription(code: number, day: boolean): { icon: string; 
           >
         }
       </div>
+      @if (rainRisk() && !subtle()) {
+        <div class="weather-rain-advisory" role="note">
+          <span class="material-symbols-outlined" aria-hidden="true">umbrella</span>
+          <p>
+            <strong>Aviso preventivo por lluvia</strong> (pronóstico para la ubicación y hora de la
+            cancha): no cancela ni reembolsa automáticamente. Si al acercarse el partido la lluvia
+            impide jugar con seguridad, podrás solicitar reprogramación sin penalidad sujeta a
+            revisión de la sede.
+          </p>
+        </div>
+      }
     } @else if (!subtle() && !loading()) {
       <p class="weather-unavailable">
         {{
@@ -138,6 +149,32 @@ export function weatherDescription(code: number, day: boolean): { icon: string; 
     .credit {
       font-size: 10px;
     }
+    .weather-rain-advisory {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 8px 0 12px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--color-warning-200, #fed7aa);
+      background: var(--color-warning-50, #fff7ed);
+      color: var(--color-warning, #9a3412);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .weather-rain-advisory .material-symbols-outlined {
+      font-size: 18px;
+      flex: none;
+      margin-top: 1px;
+    }
+    .weather-rain-advisory p {
+      margin: 0;
+    }
+    :host-context(.dark-theme) .weather-rain-advisory {
+      background: rgba(234, 88, 12, 0.14);
+      border-color: rgba(251, 146, 60, 0.35);
+      color: #fed7aa;
+    }
     :focus-visible {
       outline: 2px solid var(--primary);
       outline-offset: 2px;
@@ -167,6 +204,16 @@ export class VenueWeather {
   readonly description = computed(() =>
     weatherDescription(this.conditions()?.code ?? 0, this.conditions()?.day ?? true),
   );
+  readonly rainRisk = computed(() => {
+    const cond = this.conditions();
+    if (!cond || !this.date()) return false;
+    const icon = this.description().icon;
+    return (
+      (cond.rainProbability != null && cond.rainProbability >= 50) ||
+      icon === 'rainy' ||
+      icon === 'thunderstorm'
+    );
+  });
   constructor() {
     effect((onCleanup) => {
       const venue = this.venueId();

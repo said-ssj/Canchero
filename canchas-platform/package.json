@@ -11,7 +11,7 @@
     "build:web": "npm run build --workspace=apps/web",
     "test:web": "npm run test --workspace=apps/web",
     "lint:web": "npm run lint --workspace=apps/web",
-    "dev:api": "cd apps/api && ./mvnw spring-boot:run",
+    "dev:api": "pwsh -NoProfile -File scripts/start-api.ps1",
     "build:api": "cd apps/api && ./mvnw clean package",
     "test:api": "cd apps/api && ./mvnw test",
     "supabase:start": "supabase start",

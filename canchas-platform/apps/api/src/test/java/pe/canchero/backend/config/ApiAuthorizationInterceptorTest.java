@@ -22,6 +22,19 @@ class ApiAuthorizationInterceptorTest {
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
             () -> interceptor.preHandle(new MockHttpServletRequest("GET", "/api/auth/profile"), new MockHttpServletResponse(), new Object()));
     }
+    @Test void requiresSessionForReviewEligibility() {
+        var interceptor = new ApiAuthorizationInterceptor(mock(AuthTokenService.class), mock(AuthService.class));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> interceptor.preHandle(new MockHttpServletRequest("GET", "/api/reviews/sede/10/eligibility"), new MockHttpServletResponse(), new Object()));
+    }
+    @Test void permitsPublicTournamentInterestWithoutSession() throws Exception {
+        var interceptor = new ApiAuthorizationInterceptor(mock(AuthTokenService.class), mock(AuthService.class));
+        assertTrue(interceptor.preHandle(new MockHttpServletRequest("POST", "/api/tournaments/interest"), new MockHttpServletResponse(), new Object()));
+    }
+    @Test void permitsPublicCatalogStatsWithoutSession() throws Exception {
+        var interceptor = new ApiAuthorizationInterceptor(mock(AuthTokenService.class), mock(AuthService.class));
+        assertTrue(interceptor.preHandle(new MockHttpServletRequest("GET", "/api/catalog/public-stats"), new MockHttpServletResponse(), new Object()));
+    }
     private void check(String role, boolean assigned, String path, String method, boolean allowed) throws Exception {
         var tokens = mock(AuthTokenService.class); var auth = mock(AuthService.class);
         UUID id = UUID.randomUUID(); var user = new AuthUserDto(id.toString(), "Prueba", "prueba@example.test", "", role);

@@ -2,13 +2,12 @@
   <section class="hero-section">
     <div class="hero-background" aria-hidden="true">
       <img
-        src="/images/IMAGEN_FUTBOL.webp"
+        ngSrc="/images/IMAGEN_FUTBOL.avif"
+        ngSrcset="640w, 1024w, 1600w"
+        sizes="100vw"
         alt="Fútbol en césped sintético en Canchero"
-        fetchpriority="high"
-        loading="eager"
-        decoding="async"
-        width="1920"
-        height="702"
+        priority
+        fill
       />
     </div>
     <div class="container hero-content">
@@ -17,71 +16,574 @@
         <span class="hero-highlight">fácil y rápido</span>
       </h1>
       <p class="hero-subtitle">
-        Encuentra los mejores complejos deportivos cerca de ti. Compara horarios, tarifas y asegura
-        tu partido en minutos.
+        Encuentra complejos deportivos verificados cerca de ti. Compara horarios reales, tarifas y
+        asegura tu partido en minutos.
       </p>
 
-      <div class="hero-cta">
-        <a routerLink="/sedes" class="btn btn-primary btn-lg">Descubre nuestras canchas</a>
+      <form
+        class="hero-search-card"
+        (ngSubmit)="submitQuickSearch()"
+        aria-label="Buscador rápido de canchas"
+      >
+        <div class="hero-search-grid">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="hero-field">
+            <mat-label>Distrito</mat-label>
+            <mat-icon matPrefix aria-hidden="true">location_on</mat-icon>
+            <mat-select
+              id="heroDistrictSelect"
+              [ngModel]="searchDistrito()"
+              (ngModelChange)="searchDistrito.set($event)"
+              name="distrito"
+              aria-label="Seleccionar distrito"
+            >
+              <mat-option value="">Todos los distritos</mat-option>
+              @for (dist of availableDistricts(); track dist) {
+                <mat-option [value]="dist">{{ dist }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="hero-field">
+            <mat-label>Deporte</mat-label>
+            <mat-icon matPrefix aria-hidden="true">sports_soccer</mat-icon>
+            <mat-select
+              id="heroSportSelect"
+              [ngModel]="searchDeporte()"
+              (ngModelChange)="searchDeporte.set($event)"
+              name="deporte"
+              aria-label="Seleccionar deporte"
+            >
+              <mat-option value="">Todos los deportes</mat-option>
+              @for (sport of availableSports(); track sport) {
+                <mat-option [value]="sport">{{ sport }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="hero-field">
+            <mat-label>Fecha</mat-label>
+            <input
+              matInput
+              id="heroDateInput"
+              [matDatepicker]="heroDatePicker"
+              [min]="minDate"
+              [ngModel]="searchFecha()"
+              (ngModelChange)="searchFecha.set($event)"
+              name="fecha"
+              placeholder="Hoy o elegir día"
+              readonly
+              aria-label="Seleccionar fecha"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="heroDatePicker"></mat-datepicker-toggle>
+            <mat-datepicker #heroDatePicker></mat-datepicker>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="hero-field">
+            <mat-label>Hora</mat-label>
+            <mat-icon matPrefix aria-hidden="true">schedule</mat-icon>
+            <mat-select
+              id="heroHourSelect"
+              [ngModel]="searchHora()"
+              (ngModelChange)="searchHora.set($event)"
+              name="hora"
+              aria-label="Seleccionar hora"
+            >
+              <mat-option value="">Cualquier hora</mat-option>
+              @for (opt of hourOptions; track opt.value) {
+                <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <button mat-flat-button type="submit" class="btn hero-search-submit">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            Buscar
+          </button>
+        </div>
+
+        @if (hasActiveQuickSearch()) {
+          <div class="hero-search-actions">
+            <button mat-button type="button" class="hero-clear-btn" (click)="clearQuickSearch()">
+              <mat-icon aria-hidden="true">close</mat-icon>
+              Limpiar criterios
+            </button>
+          </div>
+        }
+      </form>
+    </div>
+  </section>
+
+  <section class="about-section">
+    <div class="container about-grid">
+      <div class="about-copy">
+        <h2 class="about-title">Pasión por el Deporte</h2>
+        <p class="about-text">
+          Canchero es el ecosistema digital diseñado para conectar de manera instantánea a los
+          jugadores con los mejores recintos deportivos de la ciudad, simplificando la búsqueda y
+          garantizando una reserva rápida y segura para que tu única preocupación sea disfrutar del
+          partido en la cancha.
+        </p>
+        <a mat-flat-button routerLink="/sedes" class="btn btn-primary btn-lg btn-wide">
+          Descúbrenos
+        </a>
+      </div>
+      <div>
+        <img
+          [src]="heroImage()"
+          (error)="onImageError($event)"
+          alt="Cancha destacada en Canchero"
+          loading="lazy"
+          decoding="async"
+          width="600"
+          height="350"
+          class="about-image"
+        />
       </div>
     </div>
   </section>
 
   <section
-    style="
-      background-color: var(--color-surface);
-      padding: 5rem 0;
-      position: relative;
-      overflow: hidden;
-    "
+    class="featured-section"
+    aria-labelledby="featuredHeading"
+    [attr.aria-busy]="isLoading()"
   >
-    <div class="container" style="position: relative; z-index: 1">
-      <div
-        style="
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-          gap: 3rem;
-          align-items: center;
-        "
-      >
-        <div style="text-align: left">
-          <h2
-            style="color: var(--color-brand-green-dark); font-size: 2.25rem; margin-bottom: 1.5rem"
-          >
-            Pasión por el Deporte
-          </h2>
-          <p
-            style="
-              font-size: 1.15rem;
-              line-height: 1.8;
-              color: var(--color-ink-700);
-              margin-bottom: 2.5rem;
-            "
-          >
-            Canchero es el ecosistema digital diseñado para conectar de manera instantánea a los
-            jugadores con los mejores recintos deportivos de la ciudad, simplificando la búsqueda y
-            garantizando una reserva rápida y segura para que tu única preocupación sea disfrutar
-            del partido en la cancha.
-          </p>
-          <a routerLink="/sedes" class="btn btn-primary btn-lg btn-wide">Descúbrenos</a>
-        </div>
+    <div class="container">
+      <div class="featured-header">
         <div>
-          <img
-            [src]="heroImage()"
-            (error)="onImageError($event)"
-            alt="Cancha destacada en Canchero"
-            loading="lazy"
-            decoding="async"
-            width="600"
-            height="350"
-            style="
-              width: 100%;
-              border-radius: var(--radius-lg);
-              box-shadow: var(--shadow-lg);
-              object-fit: cover;
-              height: 350px;
-            "
-          />
+          <h2 id="featuredHeading" class="featured-title">Sedes destacadas</h2>
+          <p class="featured-subtitle">
+            Complejos reales con verificación aprobada, ordenados por calificación y disponibilidad
+            para jugar hoy.
+          </p>
+        </div>
+        <a mat-stroked-button routerLink="/sedes" class="featured-all-link">
+          Ver todas las sedes
+          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+        </a>
+      </div>
+
+      @if (showSkeleton()) {
+        <div class="featured-grid" role="status" aria-label="Cargando sedes destacadas">
+          @for (i of [1, 2, 3]; track i) {
+            <mat-card class="featured-card featured-card-skeleton" aria-hidden="true">
+              <div class="skeleton-media"></div>
+              <mat-card-content class="featured-card-body">
+                <div class="skeleton-line skeleton-line-lg"></div>
+                <div class="skeleton-line skeleton-line-sm"></div>
+                <div class="skeleton-chips">
+                  <span class="skeleton-pill"></span>
+                  <span class="skeleton-pill"></span>
+                </div>
+                <div class="skeleton-line skeleton-line-md"></div>
+              </mat-card-content>
+              <mat-card-actions class="featured-card-footer">
+                <span class="skeleton-line skeleton-line-sm"></span>
+                <span class="skeleton-btn"></span>
+              </mat-card-actions>
+            </mat-card>
+          }
+        </div>
+      } @else if (catalogError() && featuredVenues().length === 0) {
+        <mat-card class="featured-state-card" role="alert">
+          <mat-card-content class="featured-state-content">
+            <mat-icon class="state-icon" aria-hidden="true">cloud_off</mat-icon>
+            <h3>No pudimos cargar las sedes destacadas</h3>
+            <p>Ocurrió un problema al consultar el catálogo en tiempo real.</p>
+            <div class="state-actions">
+              <button mat-flat-button type="button" (click)="retryCatalog()">
+                <mat-icon aria-hidden="true">refresh</mat-icon>
+                Reintentar
+              </button>
+              <a mat-stroked-button routerLink="/sedes">Ver todas las sedes</a>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      } @else if (featuredVenues().length === 0) {
+        <mat-card class="featured-state-card" role="status">
+          <mat-card-content class="featured-state-content">
+            <mat-icon class="state-icon" aria-hidden="true">verified_user</mat-icon>
+            <h3>Aún no hay sedes verificadas disponibles</h3>
+            <p>
+              Solo mostramos complejos deportivos reales que completaron nuestro proceso de
+              verificación anti-fraude.
+            </p>
+            <div class="state-actions">
+              <a mat-flat-button routerLink="/sedes">Explorar catálogo completo</a>
+              <a mat-stroked-button routerLink="/registrar-sede">Registrar mi sede</a>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      } @else {
+        <div class="featured-grid">
+          @for (venue of featuredVenues(); track venue.id) {
+            <mat-card class="featured-card" appearance="outlined">
+              <div class="featured-media-wrap">
+                @if (hasCustomPhoto(venue)) {
+                  <img
+                    mat-card-image
+                    [src]="optimizeImageUrl(venue.fotos[0], 480)"
+                    (error)="onVenueCardImageError($event)"
+                    [alt]="venue.nombre"
+                    loading="lazy"
+                    decoding="async"
+                    width="400"
+                    height="220"
+                    class="featured-card-img"
+                  />
+                } @else {
+                  <div class="featured-photo-fallback" aria-hidden="true">
+                    <span>Canchero</span>
+                  </div>
+                }
+
+                <span class="verified-badge">
+                  <mat-icon aria-hidden="true">verified</mat-icon>
+                  Verificada
+                </span>
+
+                <app-venue-alert-bell
+                  class="featured-bell-host"
+                  [venueId]="venue.id"
+                  [venueName]="venue.nombre"
+                  [distrito]="venue.distrito"
+                  [ciudad]="venue.ciudad"
+                  [sports]="getVenueSports(venue)"
+                  variant="overlay"
+                />
+
+                @if (venue.disponibleHoy) {
+                  <span class="today-badge">
+                    <span class="today-dot" aria-hidden="true"></span>
+                    Disponible hoy · {{ venue.horariosLibresHoy }}
+                    {{ venue.horariosLibresHoy === 1 ? 'horario' : 'horarios' }}
+                  </span>
+                }
+              </div>
+
+              <mat-card-content class="featured-card-body">
+                <h3 class="featured-venue-name">{{ venue.nombre }}</h3>
+
+                <p class="featured-venue-location">
+                  <mat-icon aria-hidden="true">location_on</mat-icon>
+                  <span>{{ venue.distrito }}{{ venue.ciudad ? ', ' + venue.ciudad : '' }}</span>
+                </p>
+
+                @if (getVenueSports(venue).length > 0) {
+                  <mat-chip-set aria-label="Deportes disponibles" class="featured-sports-chips">
+                    @for (sport of getVenueSports(venue).slice(0, 3); track sport) {
+                      <mat-chip class="featured-sport-chip">{{ sport }}</mat-chip>
+                    }
+                    @if (getVenueSports(venue).length > 3) {
+                      <mat-chip class="featured-sport-chip featured-sport-more">
+                        +{{ getVenueSports(venue).length - 3 }}
+                      </mat-chip>
+                    }
+                  </mat-chip-set>
+                }
+
+                <div class="featured-rating-row">
+                  @if (hasReviews(venue)) {
+                    <span class="rating-score">
+                      <mat-icon aria-hidden="true">star</mat-icon>
+                      <strong>{{ venue.rating.toFixed(1) }}</strong>
+                    </span>
+                    <span class="rating-reviews">
+                      ({{ venue.resenasCount }}
+                      {{ venue.resenasCount === 1 ? 'reseña' : 'reseñas' }})
+                    </span>
+                  } @else {
+                    <span class="rating-empty">
+                      <mat-icon aria-hidden="true">star_outline</mat-icon>
+                      Sin reseñas aún
+                    </span>
+                  }
+                </div>
+              </mat-card-content>
+
+              <mat-card-actions class="featured-card-footer">
+                <div class="featured-price">
+                  <span class="price-prefix">desde</span>
+                  <strong>S/ {{ formatPrice(venue.precioBase) }}/hora</strong>
+                </div>
+                <a mat-flat-button [routerLink]="['/sedes', venue.id]" class="featured-reserve-btn">
+                  Reservar
+                </a>
+              </mat-card-actions>
+            </mat-card>
+          }
+        </div>
+
+        <div class="featured-footer-cta">
+          <a mat-stroked-button routerLink="/sedes">
+            Ver todas las sedes
+            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+          </a>
+        </div>
+      }
+    </div>
+  </section>
+
+  @if (sportCards().length > 0) {
+    <section class="sports-section" aria-labelledby="sportsHeading">
+      <div class="container">
+        <div class="section-intro">
+          <h2 id="sportsHeading" class="section-heading">Tipos de deporte</h2>
+          <p class="section-lead">
+            Elige tu modalidad favorita y explora solo las sedes que tienen canchas disponibles.
+          </p>
+        </div>
+
+        <div class="sports-grid" role="list" aria-label="Deportes con sedes disponibles">
+          @for (sport of sportCards(); track sport.key) {
+            <a
+              role="listitem"
+              class="sport-chip-card"
+              [routerLink]="['/sedes']"
+              [queryParams]="sport.queryParams"
+            >
+              <span class="sport-chip-icon" aria-hidden="true">
+                <mat-icon>{{ sport.icon }}</mat-icon>
+              </span>
+              <span class="sport-chip-copy">
+                <strong class="sport-chip-title">{{ sport.label }}</strong>
+                <span class="sport-chip-count">
+                  {{ sport.venueCount }} {{ sport.venueCount === 1 ? 'sede' : 'sedes' }}
+                </span>
+              </span>
+              <mat-icon class="sport-chip-arrow" aria-hidden="true">arrow_forward</mat-icon>
+            </a>
+          }
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (hasMappableVenues()) {
+    <section class="map-section" aria-labelledby="homeMapHeading">
+      <div class="container">
+        <div class="featured-header">
+          <div>
+            <h2 id="homeMapHeading" class="featured-title">Explora sedes en el mapa</h2>
+            <p class="featured-subtitle">
+              Filtra por zona de Lima, compara tarifas por hora y entra directo al complejo que
+              prefieras.
+            </p>
+          </div>
+          <a
+            mat-stroked-button
+            routerLink="/sedes"
+            [queryParams]="{ vista: 'mapa' }"
+            class="featured-all-link"
+          >
+            Abrir catálogo en mapa
+            <mat-icon aria-hidden="true">map</mat-icon>
+          </a>
+        </div>
+
+        @defer (on viewport) {
+          <app-venues-explorer-map [venues]="mapVenues()" height="440px" />
+        } @placeholder {
+          <div class="map-defer-placeholder" role="status" aria-label="Mapa interactivo de sedes">
+            <mat-icon aria-hidden="true">map</mat-icon>
+            <span>Desplázate aquí para cargar el mapa interactivo en OpenStreetMap</span>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  <section class="how-it-works-section" aria-labelledby="howItWorksHeading">
+    <div class="container">
+      <div class="section-intro">
+        <h2 id="howItWorksHeading" class="section-heading">Cómo funciona</h2>
+        <p class="section-lead">Reserva tu próximo partido en tres pasos claros, sin llamadas.</p>
+      </div>
+
+      <ol class="steps-track">
+        @for (item of howItWorksSteps; track item.step) {
+          <li class="step-item">
+            <mat-card class="step-card" appearance="outlined">
+              <mat-card-content class="step-card-body">
+                <div class="step-badge-row">
+                  <span class="step-number" [attr.aria-label]="'Paso ' + item.step">
+                    {{ item.step }}
+                  </span>
+                  <span class="step-icon-wrap" aria-hidden="true">
+                    <mat-icon>{{ item.icon }}</mat-icon>
+                  </span>
+                </div>
+                <h3 class="step-title">{{ item.title }}</h3>
+                <p class="step-description">{{ item.description }}</p>
+              </mat-card-content>
+            </mat-card>
+            @if (!$last) {
+              <span class="step-connector" aria-hidden="true"></span>
+            }
+          </li>
+        }
+      </ol>
+
+      <div class="how-it-works-actions">
+        <a mat-flat-button routerLink="/sedes" class="btn btn-primary btn-lg how-it-works-cta">
+          Empieza ahora
+          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="benefits-section" aria-labelledby="benefitsHeading">
+    <div class="container">
+      <div class="section-intro">
+        <h2 id="benefitsHeading" class="section-heading">¿Por qué reservar en Canchero?</h2>
+        <p class="section-lead">
+          Respaldo real para jugadores y complejos deportivos en cada reserva.
+        </p>
+      </div>
+
+      <div class="benefits-grid">
+        @for (benefit of benefits; track benefit.id) {
+          <mat-card class="benefit-card" appearance="outlined">
+            <mat-card-content class="benefit-card-body">
+              <div
+                class="benefit-icon-wrap"
+                [class.accent-green]="benefit.accent === 'green'"
+                [class.accent-orange]="benefit.accent === 'orange'"
+                aria-hidden="true"
+              >
+                <mat-icon>{{ benefit.icon }}</mat-icon>
+              </div>
+              <h3 class="benefit-title">{{ benefit.title }}</h3>
+              <p class="benefit-description">{{ benefit.description }}</p>
+              @if (benefit.link) {
+                <a mat-button [routerLink]="benefit.link" class="benefit-link">
+                  {{ benefit.linkLabel }}
+                  <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                </a>
+              }
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (socialProofView(); as proof) {
+    @if (proof.visible) {
+      <section class="social-proof-section" aria-labelledby="socialProofHeading">
+        <div class="container">
+          @if (proof.stage === 'growth') {
+            <div class="social-proof-banner">
+              <div class="section-intro">
+                <h2 id="socialProofHeading" class="section-heading">
+                  Comunidad real jugando en Canchero
+                </h2>
+                <p class="section-lead">
+                  Métricas calculadas en tiempo real desde nuestra base de datos.
+                </p>
+              </div>
+              <div class="social-counters-grid">
+                <article class="social-counter-card">
+                  <mat-icon aria-hidden="true">event_available</mat-icon>
+                  <strong>{{ proof.completedBookings }}</strong>
+                  <span>Reservas realizadas</span>
+                </article>
+                <article class="social-counter-card">
+                  <mat-icon aria-hidden="true">stadium</mat-icon>
+                  <strong>{{ proof.verifiedCourts }}</strong>
+                  <span>Canchas aliadas verificadas</span>
+                </article>
+                <article class="social-counter-card">
+                  <mat-icon aria-hidden="true">groups</mat-icon>
+                  <strong>{{ proof.registeredPlayers }}</strong>
+                  <span>Jugadores registrados</span>
+                </article>
+              </div>
+            </div>
+          } @else {
+            <div class="social-proof-early-card">
+              <div class="social-early-badge">
+                <mat-icon aria-hidden="true">verified_user</mat-icon>
+                <span>Transparencia desde el día 1</span>
+              </div>
+              <h2 id="socialProofHeading" class="social-early-title">{{ proof.headline }}</h2>
+              <p class="social-early-copy">
+                Preferimos crecer con complejos deportivos reales y evaluados antes que mostrar
+                cifras infladas. Cada sede pasa por verificación presencial y de titularidad.
+              </p>
+            </div>
+          }
+
+          <div class="verified-reviews-guarantee">
+            <mat-icon aria-hidden="true">verified</mat-icon>
+            <span>
+              <strong>Reseñas verificadas:</strong> solo puede calificar una sede quien reservó y
+              jugó un partido confirmado en Canchero.
+              @if (proof.verifiedReviews > 0) {
+                ({{ proof.verifiedReviews }}
+                {{ proof.verifiedReviews === 1 ? 'reseña verificada' : 'reseñas verificadas' }})
+              }
+            </span>
+          </div>
+
+          @if (proof.testimonials.length > 0) {
+            <div class="testimonials-grid" aria-label="Testimonios reales de jugadores">
+              @for (item of proof.testimonials; track item.id) {
+                <article class="testimonial-card">
+                  <div class="testimonial-header">
+                    @if (item.photoUrl) {
+                      <img
+                        [src]="item.photoUrl"
+                        [alt]="item.authorName"
+                        loading="lazy"
+                        width="44"
+                        height="44"
+                        class="testimonial-avatar"
+                      />
+                    }
+                    <div>
+                      <strong>{{ item.authorName }}</strong>
+                      @if (item.venueName) {
+                        <span>{{ item.venueName }}</span>
+                      }
+                    </div>
+                  </div>
+                  <p class="testimonial-quote">“{{ item.quote }}”</p>
+                </article>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+
+  <section class="owner-cta-section" aria-labelledby="ownerCtaHeading">
+    <div class="container">
+      <div class="owner-cta-card">
+        <div class="owner-cta-copy">
+          <span class="owner-cta-pill">
+            <mat-icon aria-hidden="true">stadium</mat-icon>
+            Para dueños de complejos deportivos
+          </span>
+          <h2 id="ownerCtaHeading">¿Tienes una cancha? Únete y recibe más reservas</h2>
+          <p>
+            Completa nuestra verificación anti-fraude paso a paso, publica horarios y tarifas reales
+            y gestiona accesos QR y liquidaciones seguras desde un solo panel.
+          </p>
+        </div>
+        <div class="owner-cta-actions">
+          <a
+            mat-flat-button
+            routerLink="/registrar-sede"
+            class="btn btn-primary btn-lg owner-cta-btn"
+          >
+            Registra tu complejo
+            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+          </a>
+          <a mat-stroked-button routerLink="/ayuda" class="owner-cta-secondary">
+            Cómo funciona el registro
+          </a>
         </div>
       </div>
     </div>

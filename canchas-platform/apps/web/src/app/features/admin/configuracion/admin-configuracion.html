@@ -802,14 +802,20 @@
         Canal oficial de soporte: <strong>soporte@canchero.pe</strong>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px">
-        <button class="btn-secondary" type="button" (click)="modalEliminarCuentaOpen.set(false)">
+        <button
+          mat-stroked-button
+          class="btn-secondary"
+          type="button"
+          (click)="modalEliminarCuentaOpen.set(false)"
+        >
           Cancelar
         </button>
         <button
+          mat-flat-button
           class="btn-primary"
           type="button"
           disabled
-          title="Solicitud de eliminación pendiente de integración con el servidor"
+          matTooltip="Solicitud de eliminación pendiente de integración con el servidor"
         >
           Registrar Solicitud
         </button>

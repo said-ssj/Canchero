@@ -25,12 +25,34 @@ export interface CommunityReview {
   response?: string | null;
 }
 
+export interface CommunityPostAttachment {
+  id: string;
+  mimeType: string;
+  extension: string;
+  sizeBytes: number;
+  widthPx: number | null;
+  heightPx: number | null;
+  altText: string;
+  image: boolean;
+  url: string;
+  srcSet: string | null;
+  webpSrcSet: string | null;
+  downloadUrl: string;
+}
+
+export interface CommunityPostAttachmentInput {
+  fileId: string;
+  altText?: string;
+}
+
 export interface CommunityPost {
   id: string;
   authorId: string;
   text: string;
   photos: string[];
   createdAt: string;
+  updatedAt?: string | null;
+  attachments?: CommunityPostAttachment[];
   badge?: string;
   likes?: number;
   liked?: boolean;
@@ -110,8 +132,16 @@ export class CommunityProfileService {
       { params: { page } },
     );
   }
-  publish(text: string, photos: string[]) {
-    return this.http.post<CommunityPost>(this.url + '/posts', { text, photos });
+  publish(text: string, photos: string[], attachments?: readonly CommunityPostAttachmentInput[]) {
+    const body =
+      attachments && attachments.length > 0 ? { text, photos, attachments } : { text, photos };
+    return this.http.post<CommunityPost>(this.url + '/posts', body);
+  }
+  updatePost(id: string, text: string, attachments: readonly CommunityPostAttachmentInput[]) {
+    return this.http.put<CommunityPost>(this.url + '/posts/' + encodeURIComponent(id), {
+      text,
+      attachments,
+    });
   }
   removePost(id: string) {
     return this.http.delete<void>(this.url + '/posts/' + encodeURIComponent(id));

@@ -31,7 +31,14 @@
         (click)="menuOpen.set(false)"
         >Mi Itinerario</a
       >
-      <span class="nav-link" style="opacity: 0.85; cursor: default">Torneos (Próximamente)</span>
+      <a
+        routerLink="/torneos"
+        routerLinkActive="is-active"
+        ariaCurrentWhenActive="page"
+        class="nav-link"
+        (click)="menuOpen.set(false)"
+        >Torneos (Próximamente)</a
+      >
       @if (isOwner()) {
         <a
           routerLink="/admin"
@@ -51,7 +58,7 @@
         type="button"
         class="nav-search-btn"
         (click)="openSearch()"
-        title="Buscar canchas, sedes y otros usuarios"
+        matTooltip="Buscar canchas, sedes y otros usuarios"
         aria-label="Buscar canchas, sedes y otros usuarios"
       >
         <mat-icon>search</mat-icon>
@@ -60,10 +67,27 @@
       <app-theme-toggle />
       @if (user(); as u) {
         <a
+          mat-icon-button
+          routerLink="/notificaciones"
+          class="nav-notif-btn"
+          [matBadge]="unreadNotifications()"
+          [matBadgeHidden]="unreadNotifications() === 0"
+          matBadgeSize="small"
+          matBadgeColor="warn"
+          matTooltip="Mis notificaciones"
+          [attr.aria-label]="
+            unreadNotifications() > 0
+              ? 'Mis notificaciones (' + unreadNotifications() + ' sin leer)'
+              : 'Mis notificaciones'
+          "
+        >
+          <mat-icon aria-hidden="true">notifications</mat-icon>
+        </a>
+        <a
           routerLink="/mensajes"
           class="nav-message-icon"
           aria-label="Abrir mensajes"
-          title="Mensajes"
+          matTooltip="Mensajes"
         >
           <span class="material-symbols-outlined" aria-hidden="true">chat_bubble_outline</span>
         </a>
@@ -74,7 +98,7 @@
             class="profile-avatar-btn"
             [matMenuTriggerFor]="userProfileMenu"
             [attr.aria-label]="'Menú de ' + profileName()"
-            [attr.title]="'Menú de ' + profileName()"
+            [matTooltip]="'Menú de ' + profileName()"
           >
             <span class="user-avatar-badge">
               @if (profile()?.foto; as foto) {
@@ -130,7 +154,7 @@
           routerLink="/login"
           class="nav-login"
           aria-label="Iniciar sesión"
-          title="Iniciar sesión"
+          matTooltip="Iniciar sesión"
           (click)="menuOpen.set(false)"
         >
           <span class="material-symbols-outlined nav-login-icon" aria-hidden="true">person</span>
@@ -154,4 +178,6 @@
 </header>
 
 <!-- BUSCADOR GLOBAL INTEGRADO (SEDES, CANCHAS, PERSONAS, RECIENTES Y ATAJOS) -->
-<app-search-overlay [isOpen]="searchOverlayOpen()" (close)="closeSearch()" />
+@defer (when searchOverlayOpen()) {
+  <app-search-overlay [isOpen]="searchOverlayOpen()" (close)="closeSearch()" />
+}

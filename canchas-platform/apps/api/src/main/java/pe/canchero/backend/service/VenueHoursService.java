@@ -4,11 +4,14 @@ import java.sql.Time;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import pe.canchero.backend.service.alerts.VenueAlertService;
 import pe.canchero.backend.web.dto.AuthUserDto;
 
 @Service
@@ -16,9 +19,20 @@ public class VenueHoursService {
     public record DayHours(Integer diaSemana, LocalTime apertura, LocalTime cierre, Boolean activo) {}
 
     private final JdbcTemplate jdbc;
+    private final VenueAlertService alerts;
 
     public VenueHoursService(JdbcTemplate jdbc) {
+        this(jdbc, (VenueAlertService) null);
+    }
+
+    @Autowired
+    public VenueHoursService(JdbcTemplate jdbc, ObjectProvider<VenueAlertService> alertsProvider) {
+        this(jdbc, alertsProvider == null ? null : alertsProvider.getIfAvailable());
+    }
+
+    public VenueHoursService(JdbcTemplate jdbc, VenueAlertService alerts) {
         this.jdbc = jdbc;
+        this.alerts = alerts;
     }
 
     public List<DayHours> list(int sedeId) {
@@ -52,6 +66,9 @@ public class VenueHoursService {
                     values (?, ?, ?, ?, ?, 'API', 'SPRING')
                     """, sedeId, day.diaSemana(), Time.valueOf(day.apertura()), Time.valueOf(day.cierre()),
                     day.activo() ? "A" : "I");
+        }
+        if (alerts != null) {
+            alerts.notifyVenueHoursChanged(sedeId);
         }
         return list(sedeId);
     }

@@ -43,7 +43,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  align-items: flex-end;
+  align-items: center;
   margin-top: 20px;
   padding: 16px;
   background: var(--color-surface-card);
@@ -51,26 +51,8 @@
   border-radius: 12px;
 }
 
-.assign-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.assign-field {
   flex: 1 1 240px;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.assign-form input,
-.assign-form select {
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-card);
-  color: var(--color-ink-900);
-  font: inherit;
-  width: 100%;
-  max-width: 100%;
   min-width: 0;
 }
 

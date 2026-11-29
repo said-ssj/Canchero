@@ -40,8 +40,15 @@ public class VenueController {
     public ResponseEntity<List<VenueResponse>> list(
             @RequestParam(required = false) String ciudad,
             @RequestParam(required = false) String distrito,
-            @RequestParam(required = false) String deporte) {
-        return ResponseEntity.ok(data.listVenues(ciudad, distrito, deporte));
+            @RequestParam(required = false) String deporte,
+            @RequestParam(required = false) String fecha,
+            @RequestParam(required = false) String hora) {
+        return ResponseEntity.ok(data.listVenues(ciudad, distrito, deporte, fecha, hora));
+    }
+
+    @GetMapping("/featured")
+    public ResponseEntity<List<VenueResponse>> featured(@RequestParam(defaultValue = "6") int limit) {
+        return ResponseEntity.ok(data.listFeaturedVenues(limit));
     }
 
     @GetMapping("/{id}")

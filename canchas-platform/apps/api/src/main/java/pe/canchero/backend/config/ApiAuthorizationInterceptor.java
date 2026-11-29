@@ -38,6 +38,14 @@ public class ApiAuthorizationInterceptor implements HandlerInterceptor {
             // Los perfiles públicos también respetan bloqueos cuando hay una sesión identificada.
             if(path.startsWith("/api/community/") && request.getHeader("Authorization")!=null)
                 request.setAttribute("auth.user",currentUser(request));
+            if (("/api/claims".equals(path) || "/api/tournaments/interest".equals(path))
+                    && request.getHeader("Authorization") != null) {
+                try {
+                    request.setAttribute("auth.user", currentUser(request));
+                } catch (RuntimeException ignored) {
+                    // Un token expirado no debe impedir presentar una hoja legal o registrar interés en torneos.
+                }
+            }
             return true;
         }
 
@@ -52,6 +60,7 @@ public class ApiAuthorizationInterceptor implements HandlerInterceptor {
     }
 
     private boolean isPublicEndpoint(String path, String method) {
+        if ("GET".equalsIgnoreCase(method) && path.matches("^/api/public-images/[0-9a-fA-F-]{36}$")) return true;
         // El proveedor no tiene una sesion Canchero; el receptor valida HMAC antes de guardar.
         if ("POST".equalsIgnoreCase(method) && "/api/payments/mercadopago/webhook".equals(path)) return true;
         if ("GET".equalsIgnoreCase(method) && "/api/payments/mercadopago/capabilities".equals(path)) return true;
@@ -67,12 +76,19 @@ public class ApiAuthorizationInterceptor implements HandlerInterceptor {
             return true;
         if ("GET".equalsIgnoreCase(method) && path.startsWith("/api/bookings/pase/"))
             return true;
-        if ("GET".equalsIgnoreCase(method) && path.startsWith("/api/reviews"))
+        if ("GET".equalsIgnoreCase(method) && path.startsWith("/api/reviews") && !path.endsWith("/eligibility"))
             return true;
         if ("GET".equalsIgnoreCase(method) && path.equals("/api/community/profiles/search")) return true;
         if ("GET".equalsIgnoreCase(method) && path.matches("^/api/community/profiles/[0-9a-fA-F-]{36}(/posts)?$"))
             return true;
         if ("GET".equalsIgnoreCase(method) && path.matches("^/api/community/venues/\\d+/owner$"))
+            return true;
+        // La descarga autenticada valida su firma HMAC temporal vinculada al usuario y permisos en BD.
+        if ("GET".equalsIgnoreCase(method) && path.matches("^/api/files/[0-9a-fA-F-]{36}/content$"))
+            return true;
+        if ("POST".equalsIgnoreCase(method) && "/api/claims".equals(path))
+            return true;
+        if ("POST".equalsIgnoreCase(method) && "/api/tournaments/interest".equals(path))
             return true;
         return false;
     }

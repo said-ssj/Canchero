@@ -1,14 +1,13 @@
+import { SecureFileService } from '../services/secure-file.service';
 import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
-import { supabase } from './client';
 import type { VenueDayHours } from '../../shared/models/venue-hours.model';
 import type { Venue } from '@shared/models/venue.model';
 import type { Court, CourtType } from '@shared/models/court.model';
 import type { CourtSlotAvailability, BookingBlock } from '@shared/models/availability.model';
 import { resolveSlotAvailability, normalizeTimeString } from '../utils/availability.utils';
 import type { NuevaReservaPresencialInput } from './legacy.types';
-import { UBIGEO_LOOKUP } from './ubigeo-data';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { StaffService } from '../services/staff.service';
@@ -41,6 +40,7 @@ export interface NuevoPagoReservaInput {
 @Injectable({ providedIn: 'root' })
 export class DatabaseService {
   private readonly http = inject(HttpClient);
+  private readonly secureFiles = inject(SecureFileService);
   private readonly auth = inject(AuthService);
   private readonly staff = inject(StaffService);
   private readonly apiUrl = environment.apiUrl;
@@ -70,6 +70,12 @@ export class DatabaseService {
   readonly canBrowseAllVenues = computed(() => this.auth.currentUser()?.rol === 'superadmin');
   private scopeIdentity = '';
   private realtimeReady = false;
+  private ubigeoLookup: Record<
+    string,
+    { distrito: string; ciudad: string; provincia: string }
+  > | null = null;
+  private operationalPromise: Promise<void> | null = null;
+  private operationalLoaded = false;
 
   constructor() {
     effect(() => {
@@ -79,8 +85,24 @@ export class DatabaseService {
         this.scopeIdentity = identity;
         this.managementScope.set('owned');
       }
+      if (user && (typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent))) {
+        void this.ensureOperationalData();
+      }
     });
     void this.refreshCatalogo();
+  }
+
+  private async getSupabaseClient() {
+    const { supabase } = await import('./client');
+    return supabase;
+  }
+
+  private async ensureUbigeoLookup() {
+    if (!this.ubigeoLookup) {
+      const { UBIGEO_LOOKUP } = await import('./ubigeo-data');
+      this.ubigeoLookup = UBIGEO_LOOKUP;
+    }
+    return this.ubigeoLookup;
   }
 
   setManagementScope(scope: string): void {
@@ -91,63 +113,19 @@ export class DatabaseService {
     try {
       const backendLoaded = await this.cargarCatalogoDesdeBackend();
       if (!backendLoaded) {
-        const [sedes, canchas, tipos, tarifas] = await Promise.all([
-          this.fetchAll<any>('sede'),
-          this.fetchAll<any>('cancha'),
-          this.fetchAll<any>('tipo_cancha'),
-          this.fetchAll<any>('tarifa_cancha'),
-        ]);
-        if (this.catalogError()) return;
-        this.tipoCanchas.set(tipos);
-        this.tarifasCancha.set(tarifas);
-        this.sedes.set(sedes.map((s) => this.enhanceSede(s)));
-        this.canchas.set(canchas.map((c) => this.enhanceCancha(c)));
+        // El catálogo público debe respetar la verificación del servidor también
+        // durante una caída. Conservar los datos anteriores y permitir reintentar.
+        this.loadErrors.update((errors) => [...new Set([...errors, 'catalogo'])]);
+        return;
       }
+
       this.catalogLoading.set(false);
-      const [
-        usuarios,
-        clientes,
-        tipoCanchas,
-        reservas,
-        pagosReserva,
-        tarifasCancha,
-        horarios,
-        bloqueos,
-        estadosReserva,
-        metodosPago,
-        roles,
-      ] = await Promise.all([
-        backendLoaded ? Promise.resolve([]) : this.fetchAll<any>('usuario'),
-        backendLoaded ? Promise.resolve([]) : this.fetchAll<any>('cliente'),
-        backendLoaded
-          ? this.fetchCatalog<any>('/catalog/court-types', 'tipo_cancha')
-          : Promise.resolve(this.tipoCanchas()),
-        backendLoaded ? Promise.resolve([]) : this.fetchAll<any>('reserva'),
-        backendLoaded ? Promise.resolve([]) : this.fetchAll<any>('pago_reserva'),
-        backendLoaded ? this.fetchAll<any>('tarifa_cancha') : Promise.resolve(this.tarifasCancha()),
-        this.fetchAll<any>('tipo_horario'),
-        this.fetchAll<any>('bloqueo_mantenimiento'),
-        this.fetchCatalog<any>('/catalog/reservation-statuses', 'estado_reserva'),
-        this.fetchCatalog<any>('/catalog/payment-methods', 'metodo_pago'),
-        this.fetchCatalog<any>('/catalog/roles', 'rol'),
-      ]);
-
-      this.roles.set(roles ?? []);
-      if (!backendLoaded) this.usuarios.set((usuarios ?? []).map((u) => this.enhanceUsuario(u)));
-      if (!backendLoaded) this.clientes.set(clientes ?? []);
-      this.tipoCanchas.set(tipoCanchas ?? []);
-      this.tarifasCancha.set(tarifasCancha ?? []);
-      this.estadosReserva.set(estadosReserva ?? []);
-      this.metodosPago.set(metodosPago ?? []);
-      if (!backendLoaded) this.reservas.set((reservas ?? []).map((r) => this.enhanceReserva(r)));
-      if (!backendLoaded) this.pagos.set((pagosReserva ?? []).map((p) => this.enhancePago(p)));
-      this.horarios.set((horarios ?? []).map((h) => this.enhanceHorario(h)));
-      this.bloqueos.set((bloqueos ?? []).map((b) => this.enhanceBloqueo(b)));
-
       if (this.canchas().length === 0 && !this.loadErrors().includes('cancha')) {
-        console.warn('Base de datos vacía - sin datos de canchas');
+        console.warn('Catálogo público sin canchas disponibles');
       }
-      this.setupRealtimeSubscriptions();
+      if (this.operationalLoaded) {
+        await this.ensureOperationalData(true, true);
+      }
     } catch (error) {
       console.error('Error cargando datos iniciales:', error);
       if (this.catalogLoading())
@@ -155,10 +133,76 @@ export class DatabaseService {
     }
   }
 
-  private setupRealtimeSubscriptions(): void {
+  public ensureOperationalData(force = false, backendLoaded = true): Promise<void> {
+    if (this.operationalLoaded && !force) {
+      return Promise.resolve();
+    }
+    if (this.operationalPromise && !force) {
+      return this.operationalPromise;
+    }
+    let task!: Promise<void>;
+    task = (async () => {
+      try {
+        const [
+          usuarios,
+          clientes,
+          tipoCanchas,
+          reservas,
+          pagosReserva,
+          tarifasCancha,
+          horarios,
+          bloqueos,
+          estadosReserva,
+          metodosPago,
+          roles,
+        ] = await Promise.all([
+          backendLoaded ? Promise.resolve([]) : this.fetchAll<any>('usuario'),
+          backendLoaded ? Promise.resolve([]) : this.fetchAll<any>('cliente'),
+          backendLoaded
+            ? this.fetchCatalog<any>('/catalog/court-types', 'tipo_cancha')
+            : Promise.resolve(this.tipoCanchas()),
+          backendLoaded ? Promise.resolve([]) : this.fetchAll<any>('reserva'),
+          backendLoaded ? Promise.resolve([]) : this.fetchAll<any>('pago_reserva'),
+          backendLoaded
+            ? this.fetchAll<any>('tarifa_cancha')
+            : Promise.resolve(this.tarifasCancha()),
+          this.fetchAll<any>('tipo_horario'),
+          this.fetchAll<any>('bloqueo_mantenimiento'),
+          this.fetchCatalog<any>('/catalog/reservation-statuses', 'estado_reserva'),
+          this.fetchCatalog<any>('/catalog/payment-methods', 'metodo_pago'),
+          this.fetchCatalog<any>('/catalog/roles', 'rol'),
+        ]);
+
+        this.roles.set(roles ?? []);
+        if (!backendLoaded) this.usuarios.set((usuarios ?? []).map((u) => this.enhanceUsuario(u)));
+        if (!backendLoaded) this.clientes.set(clientes ?? []);
+        this.tipoCanchas.set(tipoCanchas ?? []);
+        this.tarifasCancha.set(tarifasCancha ?? []);
+        this.estadosReserva.set(estadosReserva ?? []);
+        this.metodosPago.set(metodosPago ?? []);
+        if (!backendLoaded) this.reservas.set((reservas ?? []).map((r) => this.enhanceReserva(r)));
+        if (!backendLoaded) this.pagos.set((pagosReserva ?? []).map((p) => this.enhancePago(p)));
+        this.horarios.set((horarios ?? []).map((h) => this.enhanceHorario(h)));
+        this.bloqueos.set((bloqueos ?? []).map((b) => this.enhanceBloqueo(b)));
+        this.operationalLoaded = true;
+        void this.setupRealtimeSubscriptions();
+      } catch (error) {
+        console.warn('No se pudieron cargar datos operativos secundarios:', error);
+      } finally {
+        if (this.operationalPromise === task) {
+          this.operationalPromise = null;
+        }
+      }
+    })();
+    this.operationalPromise = task;
+    return task;
+  }
+
+  private async setupRealtimeSubscriptions(): Promise<void> {
     if (this.realtimeReady) return;
     this.realtimeReady = true;
 
+    const supabase = await this.getSupabaseClient();
     supabase
       .channel('canchero-ui-refresh')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sede' }, () =>
@@ -191,6 +235,7 @@ export class DatabaseService {
   }
 
   private async fetchAll<T>(table: string): Promise<T[]> {
+    const supabase = await this.getSupabaseClient();
     const { data, error } = await supabase
       .from(table)
       .select('*')
@@ -216,12 +261,18 @@ export class DatabaseService {
 
   private async cargarCatalogoDesdeBackend(): Promise<boolean> {
     try {
-      const [venues, courts] = await Promise.all([
-        firstValueFrom(this.http.get<any[]>(`${this.apiUrl}/venues`).pipe(timeout(12000))),
-        firstValueFrom(this.http.get<any[]>(`${this.apiUrl}/courts`).pipe(timeout(12000))).catch(
-          () => [],
-        ),
-      ]);
+      const venues = await firstValueFrom(
+        this.http.get<any[]>(`${this.apiUrl}/venues`).pipe(timeout(12000)),
+      );
+      const hasEmbeddedCourts = venues.some(
+        (v) => Array.isArray(v.canchas) && v.canchas.length > 0,
+      );
+      const courts =
+        venues.length > 0 && !hasEmbeddedCourts
+          ? await firstValueFrom(
+              this.http.get<any[]>(`${this.apiUrl}/courts`).pipe(timeout(12000)),
+            ).catch(() => [])
+          : [];
 
       const sedes = venues.map((v) => this.mapBackendVenueToSede(v));
       const courtsFromVenues = venues.flatMap((v) =>
@@ -243,18 +294,22 @@ export class DatabaseService {
       this.sedes.set(sedes);
       this.canchas.set(canchas);
       this.catalogLoading.set(false);
-      try {
-        const bookings = await firstValueFrom(
-          this.http.get<any[]>(`${this.apiUrl}/bookings`).pipe(timeout(12000)),
-        );
-        this.reservas.set(bookings.map((b) => this.mapBackendBookingToReserva(b, canchas)));
-      } catch {
-        // Public catalog remains available when there is no booking session.
+      if (this.auth.currentUser()) {
+        try {
+          const bookings = await firstValueFrom(
+            this.http.get<any[]>(`${this.apiUrl}/bookings`).pipe(timeout(12000)),
+          );
+          this.reservas.set(bookings.map((b) => this.mapBackendBookingToReserva(b, canchas)));
+        } catch {
+          // Public catalog remains available when there is no booking session.
+          this.reservas.set([]);
+        }
+      } else {
         this.reservas.set([]);
       }
       return true;
     } catch (error) {
-      console.warn('Backend no disponible, usando Supabase directo como fallback temporal:', error);
+      console.warn('No se pudo actualizar el catálogo público desde la API:', error);
       return false;
     }
   }
@@ -276,9 +331,14 @@ export class DatabaseService {
       fotos,
       latitud: v.latitud,
       longitud: v.longitud,
-      rating: v.rating ?? 4.5,
+      rating: v.rating != null ? Number(v.rating) : 0,
+      resenasCount: Number(v.resenasCount ?? 0),
+      disponibleHoy: Boolean(v.disponibleHoy),
+      horariosLibresHoy: Number(v.horariosLibresHoy ?? 0),
       activo: true,
       estado: 'A',
+      estadoVerificacion: v.estadoVerificacion || undefined,
+      verificada: Boolean(v.verificada),
       dueno_id: ownerId,
       id_dueno: v.ownerId ?? null,
       creado_por: ownerId,
@@ -322,7 +382,7 @@ export class DatabaseService {
       techada: !!c.techada,
       precio_hora: Number(c.precioHora || 80),
       precio_hora_noche: Number(c.precioHoraNoche || c.precio_hora_noche || c.precioHora || 100),
-      hora_inicio_noche: c.horaInicioNoche || c.hora_inicio_noche || '18:00',
+      hora_inicio_noche: this.normalizeNightHour(c.horaInicioNoche || c.hora_inicio_noche),
       activa: c.disponible !== false,
       estado: c.disponible === false ? 'I' : 'A',
       foto_url: c.foto || c.foto_url || null,
@@ -412,7 +472,11 @@ export class DatabaseService {
   }
 
   private enhanceSede(s: any) {
-    const loc = UBIGEO_LOOKUP[s.id_distrito] || { distrito: '', ciudad: 'Ica', provincia: 'Ica' };
+    const loc = this.ubigeoLookup?.[s.id_distrito] || {
+      distrito: '',
+      ciudad: 'Ica',
+      provincia: 'Ica',
+    };
     return {
       ...s,
       id: s.id_sede,
@@ -423,6 +487,10 @@ export class DatabaseService {
       ciudad: loc.ciudad,
       provincia: loc.provincia,
       activo: s.estado === 'A',
+      rating: s.rating != null ? Number(s.rating) : 0,
+      resenasCount: Number(s.resenas_count ?? 0),
+      estadoVerificacion: s.estado_verificacion || undefined,
+      verificada: String(s.estado_verificacion ?? '').toUpperCase() === 'VERIFICADA',
       latitud: s.latitud != null ? Number(s.latitud) : -14.06778,
       longitud: s.longitud != null ? Number(s.longitud) : -75.72861,
       creado_en: s.feccre,
@@ -432,30 +500,42 @@ export class DatabaseService {
     };
   }
 
+  private normalizeNightHour(raw?: string | null): string {
+    const value = typeof raw === 'string' ? raw.trim() : '';
+    return value ? normalizeTimeString(value) : '18:00';
+  }
+
   private enhanceCancha(c: any) {
     const tipoCancha = this.tipoCanchas().find((t: any) => t.id_tipo_cancha === c.id_tipo_cancha);
     const tarifas = this.tarifasCancha().filter(
       (t: any) => t.id_cancha === c.id_cancha && t.estado === 'A',
     );
-    const tarifasDia = tarifas.filter((t: any) => normalizeTimeString(t.hora_inicio) < '18:00');
-    const tarifasNoche = tarifas.filter(
-      (t: any) =>
-        normalizeTimeString(t.hora_inicio) >= '18:00' ||
-        normalizeTimeString(t.hora_fin) > '18:00' ||
-        normalizeTimeString(t.hora_fin) === '00:00',
-    );
+    const tarifasConInicio = tarifas.map((t: any) => ({
+      ...t,
+      inicioNorm: normalizeTimeString(t.hora_inicio),
+    }));
+    const distinctStarts = Array.from(
+      new Set(tarifasConInicio.map((t: any) => t.inicioNorm)),
+    ).sort();
+    const minStart = distinctStarts[0];
+    const maxStart = distinctStarts[distinctStarts.length - 1];
+    const hasSplit = distinctStarts.length > 1 && Boolean(maxStart) && maxStart < '23:00';
+    const tarifasDia = minStart
+      ? tarifasConInicio.filter((t: any) => t.inicioNorm === minStart)
+      : tarifasConInicio;
+    const tarifasNoche = hasSplit
+      ? tarifasConInicio.filter((t: any) => t.inicioNorm === maxStart)
+      : tarifasConInicio;
     const precioDia = Number(c.precio_hora ?? tarifasDia[0]?.precio ?? tarifas[0]?.precio ?? 80);
     const precioNoche = Number(
       c.precio_hora_noche ?? tarifasNoche[tarifasNoche.length - 1]?.precio ?? precioDia,
     );
-    const reglaInicioNoche = tarifas.find(
-      (t: any) =>
-        normalizeTimeString(t.hora_inicio) >= '17:00' &&
-        normalizeTimeString(t.hora_inicio) < '23:00',
-    );
-    const horaInicioNoche =
-      c.hora_inicio_noche ||
-      (reglaInicioNoche ? normalizeTimeString(reglaInicioNoche.hora_inicio) : '18:00');
+    const inferredNightStart = hasSplit
+      ? maxStart
+      : minStart && minStart >= '17:00' && minStart < '23:00'
+        ? minStart
+        : '18:00';
+    const horaInicioNoche = this.normalizeNightHour(c.hora_inicio_noche || inferredNightStart);
 
     // Normalizar etiquetas de superficie
     let supNorm = c.superficie || '';
@@ -1132,7 +1212,7 @@ export class DatabaseService {
       techada: data.techada ?? data.cobertura !== 'Al Aire Libre',
       precio_hora: Number(data.precio_hora) || 100,
       precio_hora_noche: Number(data.precio_hora_noche) || Number(data.precio_hora) || 120,
-      hora_inicio_noche: data.hora_inicio_noche || '18:00',
+      hora_inicio_noche: this.normalizeNightHour(data.hora_inicio_noche),
       foto_url: data.foto_url || data.foto || null,
       fotos:
         Array.isArray(data.fotos) && data.fotos.length > 0
@@ -1187,7 +1267,9 @@ export class DatabaseService {
                 c.precio_hora_noche ||
                 Number(data.precio_hora) ||
                 120,
-              hora_inicio_noche: data.hora_inicio_noche || c.hora_inicio_noche || '18:00',
+              hora_inicio_noche: this.normalizeNightHour(
+                data.hora_inicio_noche || c.hora_inicio_noche,
+              ),
               fotos: Array.isArray(data.fotos)
                 ? data.fotos
                 : (c.fotos ?? (data.foto_url ? [data.foto_url] : [])),
@@ -1237,7 +1319,7 @@ export class DatabaseService {
       disponible: cancha.activa !== false,
       precioHora: Number(cancha.precio_hora) || 80,
       precioHoraNoche: Number(cancha.precio_hora_noche) || Number(cancha.precio_hora) || 100,
-      horaInicioNoche: cancha.hora_inicio_noche || '18:00',
+      horaInicioNoche: this.normalizeNightHour(cancha.hora_inicio_noche),
       usarHorarioSede: cancha.usar_horario_sede !== false,
       horariosSemana: cancha.horarios_semana ?? [],
       descansosRecurrentes: cancha.descansos_recurrentes ?? [],
@@ -1748,7 +1830,19 @@ export class DatabaseService {
   getVenuesPublicos(): Venue[] {
     const result: Venue[] = [];
     const seenVenueIds = new Set<string>();
-    for (const sede of this.sedes().filter((s) => s.activo)) {
+    const preview =
+      environment.localCatalogPreview &&
+      typeof location !== 'undefined' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    for (const sede of this.sedes().filter(
+      (s) =>
+        s.activo &&
+        (String(s.estadoVerificacion ?? s.estado_verificacion ?? '').toUpperCase() ===
+          'VERIFICADA' ||
+          (preview &&
+            String(s.estadoVerificacion ?? s.estado_verificacion ?? '').toUpperCase() ===
+              'BORRADOR')),
+    )) {
       const venue = this.mapSede(sede, true);
       if (venue && !seenVenueIds.has(venue.id)) {
         seenVenueIds.add(venue.id);
@@ -1761,6 +1855,17 @@ export class DatabaseService {
   getVenueDetalle(id: string): Venue | undefined {
     const sede = this.sedeById(id);
     return sede ? this.mapSede(sede, false) : undefined;
+  }
+
+  async fetchAvailableVenueIds(fecha: string, hora?: string): Promise<Set<string>> {
+    const params: Record<string, string> = { fecha };
+    if (hora && hora.trim()) {
+      params['hora'] = hora.trim();
+    }
+    const venues = await firstValueFrom(
+      this.http.get<any[]>(`${this.apiUrl}/venues`, { params }).pipe(timeout(12000)),
+    );
+    return new Set((Array.isArray(venues) ? venues : []).map((v) => String(v.id)));
   }
 
   getCourtPublica(courtId: string | number): { court: Court; venue: Venue } | undefined {
@@ -1811,7 +1916,7 @@ export class DatabaseService {
         equipamiento: Array.isArray(c.equipamiento) ? c.equipamiento : [],
         precioHora: c.precio_hora,
         precioHoraNoche: c.precio_hora_noche ?? c.precio_hora,
-        horaInicioNoche: c.hora_inicio_noche || '18:00',
+        horaInicioNoche: this.normalizeNightHour(c.hora_inicio_noche),
         disponible: c.activa,
         foto: c.foto_url,
         usar_horario_sede: c.usar_horario_sede ?? true,
@@ -1852,7 +1957,16 @@ export class DatabaseService {
       direccion: sede.direccion,
       latitud: sede.latitud != null ? Number(sede.latitud) : -14.06778,
       longitud: sede.longitud != null ? Number(sede.longitud) : -75.72861,
-      rating: sede.rating ?? 4.6,
+      rating: sede.rating != null ? Number(sede.rating) : 0,
+      resenasCount: Number(sede.resenasCount ?? sede.resenas_count ?? 0),
+      disponibleHoy: Boolean(sede.disponibleHoy),
+      horariosLibresHoy: Number(sede.horariosLibresHoy ?? 0),
+      estadoVerificacion: sede.estadoVerificacion ?? sede.estado_verificacion,
+      verificada: Boolean(
+        sede.verificada ??
+        String(sede.estadoVerificacion ?? sede.estado_verificacion ?? '').toUpperCase() ===
+          'VERIFICADA',
+      ),
       precioBase: courts.length ? (precioBase === Number.MAX_SAFE_INTEGER ? 80 : precioBase) : 80,
       fotos: fotos.length ? fotos : [fallbackFoto],
       amenidades: Array.from(amenidadesSet),
@@ -1910,6 +2024,7 @@ export class DatabaseService {
     // Fallback acotado por cancha y rango de fechas sin exponer PII
     const numericCourtId = Number(idStr);
     if (!Number.isNaN(numericCourtId) && numericCourtId > 0) {
+      const supabase = await this.getSupabaseClient();
       const { data: resData, error: resErr } = await supabase
         .from('reserva')
         .select('id_cancha, fecha_reserva, hora_inicio, hora_fin, id_estado_reserva, estado')
@@ -1983,29 +2098,19 @@ export class DatabaseService {
 
   // ===== UTILIDADES =====
   async uploadPublicImage(file: File, folder = 'uploads'): Promise<string> {
-    const safeName = file.name
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z0-9._-]+/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '')
-      .toLowerCase();
-    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName || 'imagen.jpg'}`;
-    const buckets = ['canchero-media', 'canchero-assets', 'sedes', 'imagenes', 'public'];
-    let lastError: unknown = null;
-
-    for (const bucket of buckets) {
-      const { error } = await supabase.storage.from(bucket).upload(path, file, {
-        cacheControl: '3600',
-        contentType: file.type || 'image/jpeg',
-        upsert: false,
-      });
-      if (!error) {
-        return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    const handle = this.secureFiles.uploadFile(file, {
+      context: 'PUBLIC_IMAGE',
+      subType: folder,
+      preferDirectPresigned: false,
+    });
+    try {
+      const saved = await handle.done;
+      if (!saved || saved.estado !== 'limpio' || !saved.mimeType?.startsWith('image/')) {
+        throw new Error(handle.error() || 'La imagen no superó la verificación del servidor.');
       }
-      lastError = error;
+      return `${environment.apiUrl}/public-images/${encodeURIComponent(saved.id)}`;
+    } finally {
+      handle.disposePreview();
     }
-
-    throw lastError ?? new Error('No se pudo subir la imagen a Supabase Storage');
   }
 }

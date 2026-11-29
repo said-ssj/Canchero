@@ -1,13 +1,12 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CanchaResult, PersonaResult, SedeResult, highlightParts } from '@core/models/search.model';
 
 @Component({
   selector: 'app-search-result-item',
   standalone: true,
-  imports: [CommonModule, MatIconModule, MatTooltipModule],
+  imports: [CommonModule, MatTooltipModule],
   template: `
     <div
       role="option"

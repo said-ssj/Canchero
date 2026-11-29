@@ -25,6 +25,7 @@
             <span class="mode-filter-chip">
               <span>Personas</span>
               <button
+                mat-icon-button
                 type="button"
                 class="mode-chip-remove"
                 (click)="exitOnlyPersonsMode()"
@@ -58,6 +59,7 @@
 
           @if (query().trim()) {
             <button
+              mat-icon-button
               type="button"
               class="search-icon-btn"
               (click)="clearQuery()"
@@ -69,6 +71,7 @@
           }
 
           <button
+            mat-stroked-button
             type="button"
             class="search-close-btn"
             (click)="closeOverlay()"
@@ -108,6 +111,7 @@
                       <span class="section-title">Búsquedas recientes</span>
                     </div>
                     <button
+                      mat-button
                       type="button"
                       class="clear-all-btn"
                       (click)="clearAllRecent()"
@@ -132,6 +136,7 @@
                           <span class="recent-term">{{ term }}</span>
                         </div>
                         <button
+                          mat-icon-button
                           type="button"
                           class="remove-recent-btn"
                           (click)="removeRecent(term, $event)"

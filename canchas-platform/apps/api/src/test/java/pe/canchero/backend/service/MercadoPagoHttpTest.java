@@ -6,6 +6,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import pe.canchero.backend.config.ApiAuthorizationInterceptor;
 import pe.canchero.backend.web.controller.MercadoPagoController;
+import pe.canchero.backend.web.controller.MercadoPagoCardController;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -31,4 +32,12 @@ class MercadoPagoHttpTest {
    .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("La reserva temporal ya finalizó"));
  }
 
+ @Test void cardEndpointsRequireAuthenticationBeforeReadingConfigurationOrCharging() throws Exception {
+  var cards=mock(MercadoPagoCardService.class);
+  var cardMvc=MockMvcBuilders.standaloneSetup(new MercadoPagoCardController(cards)).addInterceptors(new ApiAuthorizationInterceptor(mock(AuthTokenService.class),auth)).build();
+  cardMvc.perform(get("/api/payments/mercadopago/cards/config")).andExpect(status().isUnauthorized());
+  cardMvc.perform(post("/api/payments/mercadopago/cards/checkouts").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
+  cardMvc.perform(post("/api/payments/mercadopago/cards/checkouts/11111111-1111-1111-1111-111111111111/pay").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
+  verifyNoInteractions(cards);
+ }
 }

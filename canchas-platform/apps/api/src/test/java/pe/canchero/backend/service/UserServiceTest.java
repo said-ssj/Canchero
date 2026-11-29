@@ -78,6 +78,15 @@ class UserServiceTest {
     }
 
     @Test
+    void assigningOwnerRoleRequiresCurrentAntifraudApproval() {
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->service.updateUserRole(
+            playerUserId.toString(),new UpdateUserRoleRequest("dueno"),superAdmin)).getStatusCode().value());
+        assertEquals(1,jdbc.queryForObject("select id_rol from usuario where id_usuario=?",Integer.class,playerUserId));
+        OwnerApprovalTestSupport.approve(jdbc,playerUserId);
+        assertEquals("dueno",service.updateUserRole(playerUserId.toString(),new UpdateUserRoleRequest("dueno"),superAdmin).rol());
+    }
+
+    @Test
     void superAdminCanPromotePlayerToAdmin() {
         UserDto updated = service.updateUserRole(playerUserId.toString(), new UpdateUserRoleRequest("admin"), superAdmin);
         assertEquals("admin", updated.rol());

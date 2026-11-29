@@ -8,7 +8,7 @@ import { Detalle } from './detalle';
 import { DatabaseService } from '@core/supabase/database.service';
 import { CourtFilterService } from '@core/services/court-filter.service';
 import { MapsService } from '@core/services/maps.service';
-import { ReviewService } from './review.service';
+import { ReviewService, type ReviewResponse } from './review.service';
 import { AuthService } from '@core/auth/auth.service';
 import type { Venue } from '@shared/models/venue.model';
 import type { Court } from '@shared/models/court.model';
@@ -60,7 +60,7 @@ describe('Detalle Component - Fase 7: Diseño y Verificación Integral', () => {
   };
 
   const mockReviewService = {
-    getByVenue: vi.fn(() => of([])),
+    getByVenue: vi.fn(() => of([] as ReviewResponse[])),
     publish: vi.fn(),
   };
 
@@ -337,5 +337,54 @@ describe('Detalle Component - Fase 7: Diseño y Verificación Integral', () => {
     expect(fixture.nativeElement.textContent).toContain('No pudimos consultar el horario');
     expect(fixture.nativeElement.textContent).toContain('Elegir horario');
     expect(component['hoursLoading']()).toBe(false);
+  });
+
+  it('incluye campanita por sede habilitada y botón Avísame si se libera en la cabecera', () => {
+    createComponent();
+    const el = fixture.nativeElement as HTMLElement;
+    const bell = el.querySelector(
+      'app-venue-alert-bell button.alert-btn',
+    ) as HTMLButtonElement | null;
+    expect(bell).toBeTruthy();
+    expect(bell?.disabled).toBe(false);
+    expect(bell?.getAttribute('aria-label')).toContain('Complejo Deportivo Norte');
+
+    const availabilityBtn = el.querySelector(
+      'button.availability-watch-btn',
+    ) as HTMLButtonElement | null;
+    expect(availabilityBtn).toBeTruthy();
+    expect(availabilityBtn?.textContent).toContain('Avísame si se libera');
+  });
+
+  it('muestra garantía e insignia de reseñas verificadas solo para quien reservó y jugó', () => {
+    mockReviewService.getByVenue.mockReturnValue(
+      of([
+        {
+          id: 'rev-1',
+          clienteNombre: 'Lucía Paredes',
+          puntuacion: 5,
+          comentario: 'Excelente iluminación en la cancha 1.',
+          verificada: true,
+          canchaNombre: 'Cancha 1 Sintética',
+        },
+      ]),
+    );
+    createComponent();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Reseñas verificadas: solo puede calificar quien reservó y jugó');
+    expect(text).toContain('Jugó en esta sede');
+    expect(text).toContain('Cancha 1 Sintética');
+  });
+
+  it('inyecta marcado estructurado SportsActivityLocation en head y actualiza metadatos de sede', () => {
+    createComponent();
+
+    const script = document.head.querySelector('script[data-seo-jsonld="venue-sports-location"]');
+    expect(script).toBeTruthy();
+    const json = JSON.parse(script!.textContent || '{}');
+    expect(json['@type']).toBe('SportsActivityLocation');
+    expect(json.name).toBe('Complejo Deportivo Norte');
+    expect(json.address?.addressLocality).toBe('Los Olivos');
   });
 });

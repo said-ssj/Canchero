@@ -1,4 +1,6 @@
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -9,7 +11,7 @@ import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
-  imports: [FormsModule, RouterLink, MatButtonModule],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `<main class="access-check">
     <a routerLink="/admin/reservas">Volver a reservas</a>
     <section>
@@ -49,15 +51,21 @@ import { AuthService } from '../../../core/auth/auth.service';
           Detener cámara
         </button>
       </div>
-      <label
-        >Pase o enlace del QR<textarea
+      <mat-form-field
+        appearance="outline"
+        subscriptSizing="dynamic"
+        class="cn-field cn-field-textarea qr-field"
+      >
+        <mat-label>Pase o enlace del QR</mat-label>
+        <textarea
+          matInput
           rows="3"
           [(ngModel)]="tokenInput"
           (ngModelChange)="newScan()"
           autocomplete="off"
           spellcheck="false"
         ></textarea>
-      </label>
+      </mat-form-field>
       <p>
         Un escaneo compartido consume un cupo. Salir y volver a entrar requiere revisión del
         personal.
@@ -106,20 +114,13 @@ import { AuthService } from '../../../core/auth/auth.service';
       h1 {
         font-size: 26px;
       }
-      label,
-      textarea {
+      .qr-field {
         display: block;
         width: 100%;
-        box-sizing: border-box;
+        margin: 12px 0 8px;
       }
       textarea {
         resize: vertical;
-        padding: 12px;
-        margin: 8px 0;
-        background: var(--page, #fff);
-        color: var(--ink);
-        border: 1px solid var(--line, #ddd);
-        border-radius: 6px;
       }
       button {
         padding: 10px 14px;

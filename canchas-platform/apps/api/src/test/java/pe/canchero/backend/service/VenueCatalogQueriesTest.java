@@ -63,5 +63,28 @@ class VenueCatalogQueriesTest {
         assertTrue(venues.stream().allMatch(v -> v.ciudad().equals("Ica") && v.distrito().equals("Distrito")));
         assertEquals(2, service.getVenue("1").orElseThrow().canchas().size());
         assertTrue(service.listVenues("Otra ciudad", null, null).isEmpty());
+        jdbc.execute("alter table sede add column estado_verificacion varchar(30) default 'BORRADOR'");
+        var previewService = new VenueService(jdbc);
+        assertTrue(previewService.listVenues(null, null, null).isEmpty());
+        previewService.configureLocalPreview(new org.springframework.mock.env.MockEnvironment()
+                .withProperty("APP_ENVIRONMENT", "development")
+                .withProperty("server.address", "127.0.0.1")
+                .withProperty("CANCHERO_LOCAL_CATALOG_PREVIEW", "true"));
+        var preview = previewService.listVenues(null, null, null);
+        assertEquals(20, preview.size());
+        assertTrue(preview.stream().noneMatch(v -> v.verificada()));
+        assertTrue(previewService.getVenue("1").isPresent());
+        jdbc.update("update sede set estado_verificacion='SUSPENDIDA' where id_sede=1");
+        assertEquals(19, previewService.listVenues(null, null, null).size());
+        assertThrows(IllegalStateException.class, () -> previewService.configureLocalPreview(
+                new org.springframework.mock.env.MockEnvironment()
+                        .withProperty("APP_ENVIRONMENT", "production")
+                        .withProperty("server.address", "127.0.0.1")
+                        .withProperty("CANCHERO_LOCAL_CATALOG_PREVIEW", "true")));
+        assertThrows(IllegalStateException.class, () -> previewService.configureLocalPreview(
+                new org.springframework.mock.env.MockEnvironment()
+                        .withProperty("APP_ENVIRONMENT", "development")
+                        .withProperty("server.address", "0.0.0.0")
+                        .withProperty("CANCHERO_LOCAL_CATALOG_PREVIEW", "true")));
     }
 }

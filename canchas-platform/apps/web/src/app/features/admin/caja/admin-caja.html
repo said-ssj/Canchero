@@ -339,10 +339,11 @@
             </div>
             <div class="card-box-actions">
               <button
+                mat-stroked-button
                 type="button"
                 class="btn btn-sm btn-outline"
                 disabled
-                title="Conteo de ejemplo no disponible en caja operativa"
+                matTooltip="Conteo de ejemplo no disponible en caja operativa"
               >
                 <span class="material-symbols-outlined icon-16 icon" aria-hidden="true"
                   >analytics</span
@@ -350,6 +351,7 @@
                 <span>Cargar Ejemplo 5.4</span>
               </button>
               <button
+                mat-stroked-button
                 type="button"
                 class="btn btn-sm btn-secondary"
                 (click)="limpiarConteoArqueo()"

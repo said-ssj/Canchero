@@ -14,7 +14,9 @@
     "watch": "ng build --watch --configuration development",
     "pretest": "node scripts/load-env.mjs && node scripts/prepare-emojis.mjs",
     "test": "ng test",
-    "test:env": "node --test scripts/load-env.test.mjs"
+    "test:env": "node --test scripts/load-env.test.mjs",
+    "test:icons": "node --test scripts/sync-fonts.test.mjs",
+    "fonts:sync": "node scripts/sync-fonts.mjs --icons-only"
   },
   "private": true,
   "packageManager": "npm@11.17.0",

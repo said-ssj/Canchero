@@ -68,9 +68,8 @@ describe('Realtime JWT exchange', () => {
     await rejected;
   });
   it('initializes the JWT before returning a private channel', async () => {
-    const setAuth = vi
-      .spyOn((service as any).client.realtime, 'setAuth')
-      .mockResolvedValue(undefined);
+    const client = await (service as any).getClient();
+    const setAuth = vi.spyOn(client.realtime, 'setAuth').mockResolvedValue(undefined);
     const pending = service.privateChannel('chat-user:player-one');
     await Promise.resolve();
     http.expectOne((r) => r.url.endsWith('/auth/realtime-token')).flush(response());

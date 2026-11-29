@@ -19,4 +19,9 @@ export interface Venue {
   telefono?: string;
   ruc_facturacion?: string;
   adelanto_minimo_porcentaje?: number;
+  estadoVerificacion?: string;
+  verificada?: boolean;
+  resenasCount?: number;
+  disponibleHoy?: boolean;
+  horariosLibresHoy?: number;
 }

@@ -1,36 +1,225 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Canchero · Reserva tu cancha</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Reserva canchas de fútbol y complejos deportivos en Lima y Perú al instante. Compara horarios, tarifas diurnas y nocturnas, y asegura tu partido fácil y rápido con Canchero.">
-  <meta name="theme-color" content="#15803d">
-  <link rel="canonical" href="https://canchero-iota.vercel.app/">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <head>
+    <meta charset="utf-8" />
+    <title>Canchero · Reserva tu cancha</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Reserva canchas de fútbol y complejos deportivos en Lima y Perú al instante. Compara horarios, tarifas diurnas y nocturnas, y asegura tu partido fácil y rápido con Canchero."
+    />
+    <meta name="theme-color" content="#15803d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Canchero" />
+    <link rel="canonical" href="https://canchero-iota.vercel.app/" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 
-  <!-- Open Graph / Meta Social SEO -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://canchero-iota.vercel.app/">
-  <meta property="og:title" content="Canchero · Reserva tu cancha fácil y rápido">
-  <meta property="og:description" content="Encuentra los mejores complejos deportivos cerca de ti. Compara horarios, tarifas y asegura tu partido en minutos.">
-  <meta property="og:image" content="https://canchero-iota.vercel.app/images/IMAGEN_FUTBOL.webp">
-  <meta name="twitter:card" content="summary_large_image">
+    <!-- Open Graph / Meta Social SEO -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Canchero" />
+    <meta property="og:locale" content="es_PE" />
+    <meta property="og:url" content="https://canchero-iota.vercel.app/" />
+    <meta property="og:title" content="Canchero · Reserva tu cancha fácil y rápido" />
+    <meta
+      property="og:description"
+      content="Encuentra los mejores complejos deportivos cerca de ti. Compara horarios, tarifas y asegura tu partido en minutos."
+    />
+    <meta
+      property="og:image"
+      content="https://canchero-iota.vercel.app/images/IMAGEN_FUTBOL.webp"
+    />
+    <meta property="og:image:width" content="1600" />
+    <meta property="og:image:height" content="585" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Canchero · Reserva tu cancha fácil y rápido" />
+    <meta
+      name="twitter:description"
+      content="Encuentra complejos deportivos verificados en Lima y Perú. Compara horarios reales y asegura tu partido en minutos."
+    />
+    <meta
+      name="twitter:image"
+      content="https://canchero-iota.vercel.app/images/IMAGEN_FUTBOL.webp"
+    />
 
-  <!-- Preconnect & DNS-Prefetch -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="dns-prefetch" href="https://canchero-api-givn.onrender.com">
+    <!-- Preconnect API backend -->
+    <link rel="preconnect" href="https://canchero-api-givn.onrender.com" crossorigin />
 
-  <!-- Preload LCP Hero Image -->
-  <link rel="preload" as="image" href="/images/IMAGEN_FUTBOL.webp" type="image/webp" fetchpriority="high">
+    <!-- Preload self-hosted critical fonts -->
+    <link
+      rel="preload"
+      as="font"
+      href="/fonts/plus-jakarta-sans-latin.woff2"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      href="/fonts/material-symbols-outlined-subset.woff2"
+      type="font/woff2"
+      crossorigin
+    />
 
-  <!-- Google Fonts con display=swap -->
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&display=swap" rel="stylesheet">
-</head>
-<body>
-  <app-root></app-root>
-</body>
+    <!-- Preload LCP Hero Image -->
+    <link
+      rel="preload"
+      as="image"
+      imagesrcset="/images/IMAGEN_FUTBOL-640.avif 640w, /images/IMAGEN_FUTBOL-1024.avif 1024w, /images/IMAGEN_FUTBOL-1600.avif 1600w"
+      imagesizes="100vw"
+      type="image/avif"
+      fetchpriority="high"
+    />
+    <script>
+      if (location.pathname !== '/' && location.pathname !== '/index.html') {
+        document.documentElement.classList.add('canchero-subroute');
+      }
+    </script>
+    <style>
+      .canchero-subroute .canchero-boot-shell {
+        display: none;
+      }
+      .canchero-boot-nav {
+        height: 69px;
+        background: #fff;
+        border-bottom: 1px solid #dfe3e8;
+        display: flex;
+        align-items: center;
+      }
+      .canchero-boot-container {
+        width: 100%;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .canchero-boot-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 6px;
+        background: #27802d;
+        color: #fff;
+        font:
+          800 1.05rem/1 'Plus Jakarta Sans',
+          system-ui,
+          sans-serif;
+        display: grid;
+        place-items: center;
+      }
+      .canchero-boot-brand {
+        font:
+          800 1.2rem/1 'Plus Jakarta Sans',
+          system-ui,
+          sans-serif;
+        color: #191919;
+      }
+      .canchero-boot-hero {
+        position: relative;
+        background: #1a1a1a;
+        color: #fff;
+        padding: 5rem 0;
+        overflow: hidden;
+        text-align: center;
+      }
+      .canchero-boot-bg {
+        position: absolute;
+        inset: 0;
+        opacity: 0.22;
+        pointer-events: none;
+      }
+      .canchero-boot-bg img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .canchero-boot-inner {
+        position: relative;
+        z-index: 1;
+        max-width: 850px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+      .canchero-boot-title {
+        font:
+          800 clamp(2.2rem, 5vw, 3.75rem) / 1.12 'Plus Jakarta Sans',
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.03em;
+        margin: 0 0 1.25rem;
+      }
+      .canchero-boot-highlight {
+        color: #27802d;
+      }
+      .canchero-boot-sub {
+        font:
+          400 clamp(1rem, 2vw, 1.25rem) / 1.6 'Plus Jakarta Sans',
+          system-ui,
+          sans-serif;
+        color: #d1d5db;
+        max-width: 650px;
+        margin: 1.5rem auto 2.5rem;
+      }
+      .canchero-boot-search {
+        height: 82px;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid rgba(223, 227, 232, 0.9);
+        border-radius: 12px;
+      }
+      @media (max-width: 767px) {
+        .canchero-boot-hero {
+          padding: 3.5rem 0;
+        }
+        .canchero-boot-search {
+          height: 318px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <app-root>
+      <div class="canchero-boot-shell" aria-hidden="true">
+        <div class="canchero-boot-nav">
+          <div class="canchero-boot-container">
+            <span class="canchero-boot-mark">C</span>
+            <span class="canchero-boot-brand">Canchero</span>
+          </div>
+        </div>
+        <section class="canchero-boot-hero">
+          <div class="canchero-boot-bg">
+            <img
+              src="/images/IMAGEN_FUTBOL-1024.avif"
+              srcset="
+                /images/IMAGEN_FUTBOL-640.avif   640w,
+                /images/IMAGEN_FUTBOL-1024.avif 1024w,
+                /images/IMAGEN_FUTBOL-1600.avif 1600w
+              "
+              sizes="100vw"
+              alt="Fútbol en césped sintético en Canchero"
+              fetchpriority="high"
+              decoding="async"
+              width="1600"
+              height="585"
+            />
+          </div>
+          <div class="canchero-boot-inner">
+            <h1 class="canchero-boot-title">
+              Reserva tu cancha <br />
+              <span class="canchero-boot-highlight">fácil y rápido</span>
+            </h1>
+            <p class="canchero-boot-sub">
+              Encuentra complejos deportivos verificados cerca de ti. Compara horarios reales,
+              tarifas y asegura tu partido en minutos.
+            </p>
+            <div class="canchero-boot-search"></div>
+          </div>
+        </section>
+      </div>
+    </app-root>
+  </body>
 </html>

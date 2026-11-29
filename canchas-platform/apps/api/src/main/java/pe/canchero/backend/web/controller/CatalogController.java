@@ -4,6 +4,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pe.canchero.backend.service.VenueService;
+import pe.canchero.backend.web.dto.PublicSocialProofResponse;
 
 import java.util.List;
 import java.util.Map;
@@ -41,5 +42,10 @@ public class CatalogController {
     @GetMapping("/districts")
     public List<Map<String, Object>> districts() {
         return data.listDistricts();
+    }
+
+    @GetMapping("/public-stats")
+    public PublicSocialProofResponse publicStats() {
+        return data.getPublicSocialProof();
     }
 }

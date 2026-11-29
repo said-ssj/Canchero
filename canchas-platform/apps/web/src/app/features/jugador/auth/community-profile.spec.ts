@@ -7,10 +7,16 @@ import { CommunityProfilePage } from './community-profile';
 import {
   CommunityProfileService,
   CommunityProfile,
+  CommunityPost,
 } from '@core/services/community-profile.service';
 import { AuthService } from '@core/auth/auth.service';
 import { DatabaseService } from '@core/supabase/database.service';
 import { ChatService } from '@core/services/chat.service';
+import {
+  SecureFileService,
+  type SecureFileMetadata,
+  type SecureUploadHandle,
+} from '@core/services/secure-file.service';
 
 // Estas pruebas usan servicios simulados; no deben abrir sockets hacia Supabase real.
 vi.mock('@core/supabase/client', () => ({
@@ -44,19 +50,89 @@ describe('Perfil personal de dueño con varias sedes', () => {
     rating: 4,
     reviews: [],
   };
-  async function setup() {
+  async function setup(initialPosts: CommunityPost[] = [], viewerId = 'owner-a') {
+    let seq = 0;
+    const secureFiles = {
+      validateClientFile: vi.fn((file: File) => {
+        const ext = file.name.split('.').pop()?.toLowerCase() || '';
+        if (ext === 'exe' || ext === 'svg') {
+          return {
+            valid: false,
+            isImage: false,
+            extension: ext,
+            error: `Por seguridad, los archivos .${ext} están bloqueados.`,
+          };
+        }
+        return {
+          valid: true,
+          isImage: ext === 'jpg' || ext === 'png' || ext === 'webp',
+          extension: ext,
+        };
+      }),
+      createPreviewUrl: vi.fn((file: File) => `blob:${file.name}`),
+      revokePreviewUrl: vi.fn(),
+      resolveContentUrl: vi.fn((url: string) =>
+        url.startsWith('/') ? `http://localhost:8080${url}` : url,
+      ),
+      deleteFile: vi.fn(() => of(undefined)),
+      uploadFile: vi.fn((file: File) => {
+        seq += 1;
+        const id = `00000000-0000-0000-0000-00000000000${seq}`;
+        const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
+        const isImg = ext === 'png' || ext === 'jpg' || ext === 'webp';
+        const meta: SecureFileMetadata = {
+          id,
+          context: 'COMMUNITY_POST',
+          resourceId: null,
+          subType: null,
+          estado: 'limpio',
+          mimeType: isImg ? 'image/png' : 'application/pdf',
+          extension: ext,
+          sizeBytes: file.size,
+          sha256: 'abc',
+          widthPx: isImg ? 1200 : null,
+          heightPx: isImg ? 800 : null,
+          gpsLatitude: null,
+          gpsLongitude: null,
+          gpsCapturedAt: null,
+          antivirusStatus: 'limpio',
+          antivirusEngine: 'test',
+          sensitive: false,
+          retentionUntil: null,
+          createdAt: '2026-11-25T15:00:00Z',
+        };
+        const handle: SecureUploadHandle = {
+          id: `draft-${seq}`,
+          file,
+          previewUrl: isImg ? `blob:${file.name}` : null,
+          isImage: isImg,
+          progress: signal(100),
+          status: signal('clean'),
+          error: signal<string | null>(null),
+          result: signal<SecureFileMetadata | null>(meta),
+          cancel: vi.fn(async () => {}),
+          done: Promise.resolve(meta),
+          disposePreview: vi.fn(),
+        };
+        return handle;
+      }),
+    };
     const api = {
       profile: vi.fn(() => of(data)),
-      posts: vi.fn(() => of({ items: [], hasMore: false })),
+      posts: vi.fn(() => of({ items: initialPosts, hasMore: false })),
       publish: vi.fn(),
+      updatePost: vi.fn(),
+      removePost: vi.fn(() => of(undefined)),
       relationship: vi.fn(() => of({ following: false })),
       follow: vi.fn(() => of(undefined)),
     };
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [CommunityProfilePage],
       providers: [
         provideRouter([]),
         { provide: CommunityProfileService, useValue: api },
+        { provide: SecureFileService, useValue: secureFiles },
         {
           provide: ChatService,
           useValue: { relationship: () => of({ blockedByMe: false }), block: () => of(undefined) },
@@ -64,7 +140,7 @@ describe('Perfil personal de dueño con varias sedes', () => {
         {
           provide: AuthService,
           useValue: {
-            user: signal({ id: 'owner-a' }),
+            user: signal({ id: viewerId }),
             isLoggedIn: signal(true),
             playerProfile: signal(null),
           },
@@ -86,8 +162,16 @@ describe('Perfil personal de dueño con varias sedes', () => {
     f.componentRef.setInput('userId', 'owner-a');
     f.detectChanges();
     await f.whenStable();
+    await Promise.resolve();
+    await Promise.resolve();
     f.detectChanges();
-    return { f, api, c: f.componentInstance, element: f.nativeElement as HTMLElement };
+    return {
+      f,
+      api,
+      secureFiles,
+      c: f.componentInstance,
+      element: f.nativeElement as HTMLElement,
+    };
   }
   it('usa nombre y foto de la persona, nunca la fotografía de una sede como avatar', async () => {
     const { element } = await setup();
@@ -170,5 +254,146 @@ describe('Perfil personal de dueño con varias sedes', () => {
     expect(c['profile']()).toBeNull();
     expect(c['posts']()).toHaveLength(0);
     expect(c['error']()).toContain('No pudimos cargar');
+  });
+
+  it('adjunta imágenes y PDFs vía SecureFileService con previsualización, texto alternativo y opción de quitar', async () => {
+    const { f, c, api, secureFiles, element } = await setup();
+    const imgFile = new File([new Uint8Array(2048)], 'cancha.png', { type: 'image/png' });
+    const pdfFile = new File([new Uint8Array(4096)], 'bases.pdf', { type: 'application/pdf' });
+    const fakeInput = { files: [imgFile, pdfFile], value: 'fake' } as unknown as HTMLInputElement;
+
+    await c['selectPostAttachments'](fakeInput, 'composer');
+    f.detectChanges();
+
+    expect(secureFiles.uploadFile).toHaveBeenCalledTimes(2);
+    expect(c['draftAttachments']()).toHaveLength(2);
+    expect(element.querySelector('.draft-attachments-list')).not.toBeNull();
+
+    const firstKey = c['draftAttachments']()[0].key;
+    c['updateAttachmentAltText'](firstKey, 'Foto nocturna de la losa', 'composer');
+    const secondKey = c['draftAttachments']()[1].key;
+    await c['removeDraftAttachment'](secondKey, 'composer');
+    expect(secureFiles.deleteFile).toHaveBeenCalledWith(
+      '00000000-0000-0000-0000-000000000002',
+      'Adjunto retirado del borrador',
+    );
+
+    const created: CommunityPost = {
+      id: 'post-1',
+      authorId: 'owner-a',
+      text: 'Nueva promo',
+      photos: [],
+      createdAt: '2026-11-25T15:10:00Z',
+      attachments: [
+        {
+          id: '00000000-0000-0000-0000-000000000001',
+          mimeType: 'image/png',
+          extension: 'png',
+          sizeBytes: 2048,
+          widthPx: 1200,
+          heightPx: 800,
+          altText: 'Foto nocturna de la losa',
+          image: true,
+          url: '/api/files/00000000-0000-0000-0000-000000000001/content',
+          srcSet:
+            '/api/files/00000000-0000-0000-0000-000000000001/content?w=480 480w, /api/files/00000000-0000-0000-0000-000000000001/content 1200w',
+          webpSrcSet: null,
+          downloadUrl: '/api/files/00000000-0000-0000-0000-000000000001/content?disp=attachment',
+        },
+      ],
+    };
+    api.publish.mockReturnValue(of(created));
+    c['text'] = 'Nueva promo';
+    await c['publish']();
+    f.detectChanges();
+
+    expect(api.publish).toHaveBeenCalledWith(
+      'Nueva promo',
+      [],
+      [
+        {
+          fileId: '00000000-0000-0000-0000-000000000001',
+          altText: 'Foto nocturna de la losa',
+        },
+      ],
+    );
+    const img = element.querySelector('.post-attachment-figure img') as HTMLImageElement | null;
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('loading')).toBe('lazy');
+    expect(img?.getAttribute('srcset')).toContain('480w');
+    expect(img?.getAttribute('alt')).toBe('Foto nocturna de la losa');
+  });
+
+  it('rechaza archivos bloqueados (.exe/.svg) y respeta el máximo de 5 adjuntos por publicación', async () => {
+    const { c, secureFiles } = await setup();
+    const blocked = new File([new Uint8Array(64)], 'script.svg', { type: 'image/svg+xml' });
+    await c['selectPostAttachments'](
+      { files: [blocked], value: '' } as unknown as HTMLInputElement,
+      'composer',
+    );
+    expect(c['actionError']()).toContain('bloqueados');
+    expect(secureFiles.uploadFile).not.toHaveBeenCalled();
+
+    const sixFiles = Array.from(
+      { length: 6 },
+      (_, idx) => new File([new Uint8Array(512)], `foto-${idx}.png`, { type: 'image/png' }),
+    );
+    await c['selectPostAttachments'](
+      { files: sixFiles, value: '' } as unknown as HTMLInputElement,
+      'composer',
+    );
+    expect(c['draftAttachments']()).toHaveLength(5);
+    expect(c['actionError']()).toContain('máximo de 5');
+  });
+
+  it('permite editar y eliminar solo al autor y renderiza documentos adjuntos seguros', async () => {
+    const existingPost: CommunityPost = {
+      id: 'post-edit-1',
+      authorId: 'owner-a',
+      text: 'Bases del torneo',
+      photos: [],
+      createdAt: '2026-11-25T15:00:00Z',
+      attachments: [
+        {
+          id: 'doc-1',
+          mimeType: 'application/pdf',
+          extension: 'pdf',
+          sizeBytes: 15000,
+          widthPx: null,
+          heightPx: null,
+          altText: 'Reglamento 2026',
+          image: false,
+          url: '/api/files/doc-1/content',
+          srcSet: null,
+          webpSrcSet: null,
+          downloadUrl: '/api/files/doc-1/content?disp=attachment',
+        },
+      ],
+    };
+
+    const { f, c, api, element } = await setup([existingPost], 'owner-a');
+    expect(element.querySelector('.post-attachment-doc')?.textContent).toContain('Reglamento 2026');
+    expect(element.querySelector('.post-menu-btn')).not.toBeNull();
+
+    c['startEditPost'](existingPost);
+    f.detectChanges();
+    c['editingPostText'].set('Bases actualizadas');
+    const updatedPost: CommunityPost = {
+      ...existingPost,
+      text: 'Bases actualizadas',
+      updatedAt: '2026-11-25T15:20:00Z',
+    };
+    api.updatePost.mockReturnValue(of(updatedPost));
+    await c['saveEditPost'](existingPost);
+    f.detectChanges();
+
+    expect(api.updatePost).toHaveBeenCalledWith('post-edit-1', 'Bases actualizadas', [
+      { fileId: 'doc-1', altText: 'Reglamento 2026' },
+    ]);
+    expect(element.querySelector('.post-date')?.textContent).toContain('Editada');
+
+    // Visitante ajeno no ve opciones de edición/eliminación
+    const visitor = await setup([existingPost], 'other-user');
+    expect(visitor.element.querySelector('.post-menu-btn')).toBeNull();
   });
 });

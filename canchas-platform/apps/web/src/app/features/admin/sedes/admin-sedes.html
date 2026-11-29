@@ -123,11 +123,12 @@
                 (change)="onLogoSelected($event)"
               />
               <button
+                mat-icon-button
                 type="button"
                 class="btn icon-only"
                 (click)="triggerInputLogo()"
                 [disabled]="uploadingPhotos()"
-                title="Elegir logo de la sede"
+                matTooltip="Elegir logo de la sede"
                 aria-label="Elegir logo de la sede"
               >
                 <span class="material-symbols-outlined icon" aria-hidden="true">add</span>
@@ -379,10 +380,11 @@
                       <span>{{ i === 0 ? 'Portada' : 'Foto ' + (i + 1) }}</span>
                     </label>
                     <button
+                      mat-icon-button
                       type="button"
                       class="btn icon-only"
                       (click)="eliminarFotoGaleria(foto.id)"
-                      title="Quitar foto"
+                      matTooltip="Quitar foto"
                       aria-label="Quitar foto"
                     >
                       <span class="material-symbols-outlined icon" aria-hidden="true">delete</span>
@@ -609,12 +611,4 @@
       </footer>
     </section>
   </div>
-
-  <!-- Toast Notification Feedback -->
-  @if (toastMessage()) {
-    <div class="toast-popup" role="status">
-      <span class="material-symbols-outlined icon" aria-hidden="true">check_circle</span>
-      <span>{{ toastMessage() }}</span>
-    </div>
-  }
 </div>

@@ -133,25 +133,31 @@
           <!-- Toggle vista: Tarjetas / Tabla -->
           <div class="view-mode-toggle">
             <button
+              mat-icon-button
+              type="button"
               class="view-btn"
               [class.is-active]="viewMode() === 'cards'"
               (click)="viewMode.set('cards')"
-              title="Vista de cuadrícula"
+              matTooltip="Vista de cuadrícula"
+              aria-label="Vista de cuadrícula"
             >
               <span class="material-symbols-outlined">grid_view</span>
             </button>
             <button
+              mat-icon-button
+              type="button"
               class="view-btn"
               [class.is-active]="viewMode() === 'tabla'"
               (click)="viewMode.set('tabla')"
-              title="Vista de tabla"
+              matTooltip="Vista de tabla"
+              aria-label="Vista de tabla"
             >
               <span class="material-symbols-outlined">view_list</span>
             </button>
           </div>
 
           <!-- Botón de Acción Principal -->
-          <button class="btn-primary" (click)="openNewProductModal()">
+          <button mat-flat-button type="button" class="btn-primary" (click)="openNewProductModal()">
             <span class="material-symbols-outlined">add</span>
             <span>Nuevo Producto</span>
           </button>
@@ -241,28 +247,34 @@
                 <!-- Acciones de la tarjeta -->
                 <footer class="card-actions">
                   <button
+                    mat-button
+                    type="button"
                     class="card-btn-action"
                     (click)="openEditProductModal(p)"
-                    title="Editar producto"
+                    matTooltip="Editar producto"
                   >
                     <span class="material-symbols-outlined">edit</span>
                     <span>Editar</span>
                   </button>
 
                   <button
+                    mat-button
+                    type="button"
                     class="card-btn-action"
                     (click)="openStockModal(p)"
-                    title="Ingresar o ajustar existencias"
+                    matTooltip="Ingresar o ajustar existencias"
                   >
                     <span class="material-symbols-outlined">add_box</span>
                     <span>Stock</span>
                   </button>
 
                   <button
+                    mat-button
+                    type="button"
                     class="card-btn-action text-danger"
                     [class.text-success]="p.estado === 'I'"
                     (click)="toggleProduct(p)"
-                    [title]="p.estado === 'I' ? 'Activar producto' : 'Desactivar producto'"
+                    [matTooltip]="p.estado === 'I' ? 'Activar producto' : 'Desactivar producto'"
                   >
                     <span class="material-symbols-outlined">
                       {{ p.estado === 'I' ? 'check_circle' : 'block' }}
@@ -367,7 +379,7 @@
                       mat-icon-button
                       class="tbl-btn"
                       (click)="openEditProductModal(p)"
-                      title="Editar"
+                      matTooltip="Editar"
                     >
                       <span class="material-symbols-outlined">edit</span>
                     </button>
@@ -375,7 +387,7 @@
                       mat-icon-button
                       class="tbl-btn"
                       (click)="openStockModal(p)"
-                      title="Ajustar Stock"
+                      matTooltip="Ajustar Stock"
                     >
                       <span class="material-symbols-outlined">add_box</span>
                     </button>
@@ -385,7 +397,7 @@
                       [class.text-success]="p.estado === 'I'"
                       [class.text-danger]="p.estado !== 'I'"
                       (click)="toggleProduct(p)"
-                      [title]="p.estado === 'I' ? 'Activar' : 'Desactivar'"
+                      [matTooltip]="p.estado === 'I' ? 'Activar' : 'Desactivar'"
                     >
                       <span class="material-symbols-outlined">
                         {{ p.estado === 'I' ? 'check_circle' : 'block' }}
@@ -466,15 +478,25 @@
             <footer class="cat-card-footer">
               <span class="cat-count"> {{ c.totalProductos ?? 0 }} productos vinculados </span>
               <div class="cat-actions">
-                <button class="tbl-btn" (click)="openEditCategoryModal(c)" title="Editar categoría">
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="tbl-btn"
+                  (click)="openEditCategoryModal(c)"
+                  matTooltip="Editar categoría"
+                  aria-label="Editar categoría"
+                >
                   <span class="material-symbols-outlined">edit</span>
                 </button>
                 <button
+                  mat-icon-button
+                  type="button"
                   class="tbl-btn"
                   [class.text-success]="c.estado === 'I'"
                   [class.text-danger]="c.estado !== 'I'"
                   (click)="toggleCategory(c)"
-                  [title]="c.estado === 'I' ? 'Activar' : 'Desactivar'"
+                  [matTooltip]="c.estado === 'I' ? 'Activar' : 'Desactivar'"
+                  [attr.aria-label]="c.estado === 'I' ? 'Activar' : 'Desactivar'"
                 >
                   <span class="material-symbols-outlined">
                     {{ c.estado === 'I' ? 'check_circle' : 'block' }}

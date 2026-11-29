@@ -1,0 +1,292 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.explorer-map-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.explorer-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zone-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.zone-chip-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-color: var(--color-border-subtle, #dce2e0);
+  color: var(--color-ink-700, #34403a);
+  background: var(--color-surface, #ffffff);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.zone-chip-btn:hover {
+  border-color: var(--color-brand, #058046);
+  color: var(--color-brand, #058046);
+}
+
+.zone-chip-btn.is-active {
+  background: var(--color-brand, #058046);
+  border-color: var(--color-brand, #058046);
+  color: #ffffff;
+}
+
+.zone-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.zone-chip-btn.is-active .zone-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.map-count-note {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-ink-600, #4b5751);
+}
+
+.map-count-note mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--color-brand, #058046);
+}
+
+.explorer-map-stage {
+  position: relative;
+  width: 100%;
+  min-height: 320px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle, #dce2e0);
+  background: var(--color-surface-subtle, #f4f7f5);
+}
+
+.explorer-map-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.map-overlay-state {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(4px);
+}
+
+.map-overlay-state mat-icon {
+  font-size: 36px;
+  width: 36px;
+  height: 36px;
+  color: var(--color-brand, #058046);
+}
+
+.map-overlay-state h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--color-ink-900, #0f1c15);
+}
+
+.map-overlay-state p {
+  margin: 0 0 8px;
+  max-width: 420px;
+  font-size: 0.9rem;
+  color: var(--color-ink-600, #4b5751);
+}
+
+:host ::ng-deep .canchero-price-pin-wrapper {
+  background: transparent;
+  border: none;
+}
+
+:host ::ng-deep .canchero-price-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #058046;
+  color: #ffffff;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+  transition:
+    transform 0.14s ease,
+    background-color 0.14s ease;
+}
+
+:host ::ng-deep .canchero-price-pin:hover {
+  transform: translateY(-2px) scale(1.05);
+  background: #046838;
+}
+
+:host ::ng-deep .canchero-popup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 210px;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+}
+
+:host ::ng-deep .canchero-popup-badge {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  color: #058046;
+  background: #e6f5ec;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+:host ::ng-deep .canchero-popup-title {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f1c15;
+}
+
+:host ::ng-deep .canchero-popup-loc {
+  margin: 0;
+  font-size: 12px;
+  color: #4b5751;
+}
+
+:host ::ng-deep .canchero-popup-sports {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f3328;
+}
+
+:host ::ng-deep .canchero-popup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid #e4eae7;
+}
+
+:host ::ng-deep .canchero-popup-price {
+  font-size: 13px;
+  font-weight: 700;
+  color: #058046;
+}
+
+:host ::ng-deep .canchero-popup-cta {
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  background: #058046;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:host ::ng-deep .canchero-popup-cta:hover {
+  background: #046838;
+}
+
+:host-context(.dark-theme) .zone-chip-btn {
+  background: var(--color-surface-elevated, #18231d);
+  border-color: var(--color-border-subtle, #2b3a32);
+  color: var(--color-ink-200, #dbe3df);
+}
+
+:host-context(.dark-theme) .zone-chip-btn.is-active {
+  background: var(--color-brand, #10b981);
+  border-color: var(--color-brand, #10b981);
+  color: #062116;
+}
+
+:host-context(.dark-theme) .zone-count {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:host-context(.dark-theme) .map-count-note {
+  color: var(--color-ink-300, #c2ccc7);
+}
+
+:host-context(.dark-theme) .explorer-map-stage {
+  border-color: var(--color-border-subtle, #2b3a32);
+  background: #101914;
+}
+
+:host-context(.dark-theme) .map-overlay-state {
+  background: rgba(16, 25, 20, 0.92);
+}
+
+:host-context(.dark-theme) .map-overlay-state h3 {
+  color: #f0f5f2;
+}
+
+:host-context(.dark-theme) .map-overlay-state p {
+  color: #c2ccc7;
+}
+
+.map-zoom-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.nearby-venues {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.nearby-venues a {
+  border-radius: 4px;
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
+  text-align: left;
+}

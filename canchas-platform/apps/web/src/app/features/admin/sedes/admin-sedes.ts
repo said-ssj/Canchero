@@ -12,18 +12,16 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router, ActivatedRoute } from '@angular/router';
 import { DatabaseService } from '@core/supabase/database.service';
 import { AuthService } from '@core/auth/auth.service';
 import { MapsService, type GeocodedPlace } from '@core/services/maps.service';
+import { ToastService } from '@core/services/toast.service';
+import { ensureLeafletStyles } from '@shared/utils/leaflet-css';
 import { AdminSedeCard } from '../components/sede-card/sede-card';
 import { AdminAddAction } from '../components/add-action/add-action';
 import type { VenueDayHours } from '@shared/models/venue-hours.model';
@@ -42,13 +40,9 @@ export interface FotoGaleriaItem {
     CommonModule,
     FormsModule,
     MatButtonModule,
-    MatCardModule,
-    MatIconModule,
     MatTooltipModule,
-    MatChipsModule,
     MatFormFieldModule,
     MatInputModule,
-    MatProgressBarModule,
     MatProgressSpinnerModule,
     AdminSedeCard,
     AdminAddAction,
@@ -158,6 +152,8 @@ export class AdminSedes implements OnInit, OnDestroy {
     'Canchero protege tu inventario asociando cada producto y venta a su sede específica.',
   ];
 
+  private readonly toast = inject(ToastService);
+
   // Feedback y Toast
   protected readonly toastMessage = signal('');
   private toastTimeout: any = null;
@@ -229,6 +225,7 @@ export class AdminSedes implements OnInit, OnDestroy {
 
   protected mostrarToast(mensaje: string): void {
     this.toastMessage.set(mensaje);
+    this.toast.show(mensaje, 3500);
     if (this.toastTimeout) clearTimeout(this.toastTimeout);
     this.toastTimeout = setTimeout(() => this.toastMessage.set(''), 3500);
   }
@@ -367,7 +364,7 @@ export class AdminSedes implements OnInit, OnDestroy {
     this.destruirMapa();
     const request = this.mapRequest;
     try {
-      const L = await import('leaflet');
+      const [L] = await Promise.all([import('leaflet'), ensureLeafletStyles()]);
       if (request !== this.mapRequest) return;
       this.mapInitTimeout = setTimeout(() => {
         this.mapInitTimeout = null;

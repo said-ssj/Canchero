@@ -8,13 +8,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { ThemeService } from '@core/theme/theme.service';
 @Component({
-  imports: [MatDialogModule],
+  imports: [MatButtonModule, MatDialogModule],
   template: `<header>
       <h2 mat-dialog-title>Emojis</h2>
       <button
+        mat-icon-button
         type="button"
         class="icon-only"
         mat-dialog-close

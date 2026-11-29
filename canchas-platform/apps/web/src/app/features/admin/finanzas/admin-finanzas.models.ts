@@ -2,6 +2,8 @@ export interface FacturableRow {
   codigo: string;
   codigoCorto: string;
   fechaLabel: string;
+  fechaIso?: string;
+  horario?: string;
   canchaNombre: string;
   servicio: string;
   metodo: string;

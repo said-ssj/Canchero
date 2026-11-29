@@ -1,13 +1,13 @@
 <main class="container" id="main">
   <div class="page-title">
-    <h1>Sedes deportivas</h1>
-    <p>Encuentra una cancha para tu próximo partido.</p>
+    <h1>{{ friendlySeoHeading().title }}</h1>
+    <p>{{ friendlySeoHeading().subtitle }}</p>
   </div>
 
   @if (preferences.error()) {
     <p role="alert">
       {{ preferences.error() }}
-      <button type="button" (click)="preferences.load()">Reintentar favoritos</button>
+      <button mat-button type="button" (click)="preferences.load()">Reintentar favoritos</button>
     </p>
   }
   <div class="catalog-layout">
@@ -126,13 +126,57 @@
         </mat-select>
       </mat-form-field>
 
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field w-full">
+        <mat-label>Fecha del partido</mat-label>
+        <input
+          matInput
+          id="fechaFilterInput"
+          [matDatepicker]="sedeDatePicker"
+          [min]="minDate"
+          [value]="selectedDateObj()"
+          (dateChange)="onDatePicked($event.value)"
+          placeholder="dd/mm/aaaa"
+          readonly
+        />
+        @if (fecha()) {
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="clearDateTimeFilter()"
+            aria-label="Limpiar fecha y hora"
+            matTooltip="Limpiar fecha"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+        <mat-datepicker-toggle matIconSuffix [for]="sedeDatePicker"></mat-datepicker-toggle>
+        <mat-datepicker #sedeDatePicker></mat-datepicker>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cn-field w-full">
+        <mat-label>Hora aproximada</mat-label>
+        <mat-select
+          id="horaSelect"
+          [value]="hora()"
+          (selectionChange)="onHoraChange($event.value)"
+          aria-label="Filtrar por hora"
+        >
+          <mat-option value="">Cualquier hora</mat-option>
+          @for (opt of hourOptions; track opt.value) {
+            <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
       <!-- Píldoras de filtro rápido: Todas / Favoritas -->
       <div class="filter-group">
         <strong class="small">Vistas rápidas</strong>
         <div class="row" style="gap: 8px">
           <button
+            mat-stroked-button
             type="button"
-            class="btn btn-sm"
+            class="btn btn-sm all-venues-view"
             [class.primary]="pills().all"
             [attr.aria-pressed]="pills().all"
             (click)="selectView('all')"
@@ -144,10 +188,11 @@
             }
           </button>
           <button
+            mat-stroked-button
             type="button"
             class="btn btn-sm"
             disabled
-            title="Favoritos pendientes de conexión con tu cuenta"
+            matTooltip="Favoritos pendientes de conexión con tu cuenta"
           >
             <span
               class="material-symbols-outlined icon-16 fill-1"
@@ -161,7 +206,7 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-outline" (click)="resetFilters()">
+      <button mat-stroked-button type="button" class="btn btn-outline" (click)="resetFilters()">
         <span class="material-symbols-outlined icon-16" aria-hidden="true">filter_alt_off</span>
         Limpiar filtros
       </button>
@@ -169,13 +214,19 @@
 
     <!-- RESULTADOS A LA DERECHA -->
     <section class="catalog-results" aria-label="Resultados" [attr.aria-busy]="isLoading()">
+      @if (layoutMode() !== 'map') {
+        <app-approximate-location class="catalog-location-control" />
+      }
       <div class="results-head">
         <div class="results-head-left">
           @if (isLoading()) {
             @if (showSkeleton()) {
-              <div class="cn-loader" role="status">
-                <mat-spinner diameter="48"></mat-spinner>
-                <span>Cargando información...</span>
+              <div class="catalog-loading-status" role="status" aria-live="polite">
+                <mat-icon aria-hidden="true">stadium</mat-icon>
+                <div>
+                  <strong>Cargando sedes</strong
+                  ><span>Consultando el catálogo de complejos deportivos.</span>
+                </div>
               </div>
             } @else {
               <p role="status">Actualizando sedes…</p>
@@ -202,28 +253,67 @@
                   <span class="material-symbols-outlined icon-chip-close">close</span>
                 </button>
               }
+              @if (zona() !== 'all') {
+                <button
+                  type="button"
+                  class="search-term-chip"
+                  (click)="clearZonaFilter()"
+                  matTooltip="Quitar filtro de zona"
+                  aria-label="Quitar filtro de zona"
+                >
+                  <span>Zona: {{ zonaLabel() }}</span>
+                  <span class="material-symbols-outlined icon-chip-close">close</span>
+                </button>
+              }
+              @if (fecha() || hora()) {
+                <button
+                  type="button"
+                  class="search-term-chip"
+                  (click)="clearDateTimeFilter()"
+                  matTooltip="Quitar filtro de fecha y hora"
+                  aria-label="Quitar filtro de fecha y hora"
+                >
+                  <span>{{ fecha() || 'Hoy' }}{{ hora() ? ' · ' + hora() : '' }}</span>
+                  <span class="material-symbols-outlined icon-chip-close">close</span>
+                </button>
+              }
             </div>
+            @if (availabilityChecking()) {
+              <mat-progress-bar
+                mode="indeterminate"
+                aria-label="Verificando horarios disponibles"
+              ></mat-progress-bar>
+            }
+            @if (availabilityError()) {
+              <p class="small" role="alert">{{ availabilityError() }}</p>
+            }
           }
         </div>
 
         <div class="results-head-controls">
           <div class="sort-control-group">
-            <label for="sortVenuesSelect" class="sort-label">Ordenar:</label>
-            <select
-              id="sortVenuesSelect"
-              class="sort-select"
-              [value]="sortBy()"
-              (change)="onSortChange($event)"
-              aria-label="Ordenar sedes"
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="cn-field sort-field"
             >
-              <option value="recomendados">Recomendados</option>
-              <option value="precio_asc">Menor precio</option>
-              <option value="rating_desc">Mayor calificación</option>
-            </select>
+              <mat-label>Ordenar</mat-label>
+              <mat-select
+                id="sortVenuesSelect"
+                [value]="sortBy()"
+                (selectionChange)="sortBy.set($event.value)"
+                aria-label="Ordenar sedes"
+              >
+                <mat-option value="recomendados">Recomendados</mat-option>
+                <mat-option value="precio_asc">Menor precio</mat-option>
+                <mat-option value="rating_desc">Mayor calificación</mat-option>
+              </mat-select>
+            </mat-form-field>
           </div>
 
           <div class="view-mode-switcher" role="group" aria-label="Modo de visualización">
             <button
+              mat-button
               type="button"
               class="view-mode-btn"
               [class.is-active]="layoutMode() === 'list'"
@@ -232,6 +322,7 @@
               Lista
             </button>
             <button
+              mat-button
               type="button"
               class="view-mode-btn"
               [class.is-active]="layoutMode() === 'grid'"
@@ -240,22 +331,43 @@
               <span class="material-symbols-outlined icon-16" aria-hidden="true">grid_view</span>
               Cuadrícula
             </button>
+            <button
+              mat-button
+              type="button"
+              class="view-mode-btn"
+              [class.is-active]="layoutMode() === 'map'"
+              (click)="layoutMode.set('map')"
+            >
+              <mat-icon class="icon-16" aria-hidden="true">map</mat-icon>
+              Mapa
+            </button>
           </div>
         </div>
       </div>
 
       @if (catalogError() && !isLoading()) {
-        <div class="card state catalog-error" role="status">
-          <p>No pudimos actualizar las sedes. Inténtalo de nuevo.</p>
-          <button type="button" class="btn btn-outline" (click)="retryCatalog()">Reintentar</button>
+        <div class="card state catalog-error" role="alert">
+          <mat-icon aria-hidden="true">cloud_off</mat-icon>
+          <h3>No pudimos actualizar las sedes</h3>
+          <p>La conexión no está disponible en este momento. Inténtalo de nuevo.</p>
+          @if (venues().length) {
+            <p>Mientras tanto, mostramos el último catálogo cargado.</p>
+          }
+          <button mat-stroked-button type="button" class="btn btn-outline" (click)="retryCatalog()">
+            Reintentar
+          </button>
         </div>
       }
 
       @if (showSkeleton()) {
-        <div class="venues-showcase" [class.is-list]="layoutMode() === 'list'" aria-hidden="true">
+        <div class="venues-showcase" [class.is-list]="layoutMode() !== 'grid'" aria-hidden="true">
           @for (i of [1, 2, 3]; track i) {
-            <article class="card public-venue venue-skeleton">
-              <div class="photo-wrapper"></div>
+            <article
+              class="card public-venue venue-skeleton"
+              [class.is-list]="layoutMode() !== 'grid'"
+              [class.is-grid]="layoutMode() === 'grid'"
+            >
+              <div class="photo-wrapper"><mat-icon>stadium</mat-icon></div>
               <div class="venue-body">
                 <span class="skeleton-bar skeleton-title"></span>
                 <span class="skeleton-bar"></span>
@@ -273,6 +385,15 @@
             </article>
           }
         </div>
+      } @else if (layoutMode() === 'map') {
+        @if (filteredVenues().length > 0) {
+          <app-venues-explorer-map
+            [venues]="filteredVenues()"
+            [initialZone]="zona()"
+            (zoneChange)="onMapZoneChange($event)"
+            height="520px"
+          />
+        }
       } @else {
         <div class="venues-showcase" [class.is-list]="layoutMode() === 'list'" id="venuesContainer">
           @for (venue of filteredVenues(); track venue.id) {
@@ -297,15 +418,16 @@
 
                 <!-- Botones auxiliares en esquina superior derecha de la foto (Imagen 1) -->
                 <button
+                  mat-icon-button
                   type="button"
-                  class="btn icon-only venue-photo-action fav-btn"
+                  class="venue-photo-action fav-btn"
                   [disabled]="
                     preferences.loading() ||
                     preferences.busy().has(venue.id) ||
                     !!preferences.error()
                   "
                   [attr.aria-pressed]="favorites().has(venue.id)"
-                  [attr.title]="
+                  [matTooltip]="
                     favorites().has(venue.id) ? 'Quitar de favoritos' : 'Guardar en favoritos'
                   "
                   [attr.aria-label]="
@@ -322,23 +444,23 @@
                     >star</span
                   >
                 </button>
-                <button
-                  type="button"
-                  class="btn icon-only venue-photo-action alert-btn"
-                  disabled
-                  title="Avisos de horarios próximamente"
-                  [attr.aria-label]="'Avisos de horarios próximamente: ' + venue.nombre"
-                >
-                  <span class="material-symbols-outlined icon-18 icon" aria-hidden="true"
-                    >notifications</span
-                  >
-                </button>
+                <app-venue-alert-bell
+                  class="venue-photo-action alert-btn-host"
+                  [venueId]="venue.id"
+                  [venueName]="venue.nombre"
+                  [distrito]="venue.distrito"
+                  [ciudad]="venue.ciudad"
+                  [sports]="getVenueSports(venue)"
+                  variant="overlay"
+                />
               </div>
 
               <div class="venue-body">
                 <div class="row spread venue-title-row">
                   <h3 class="venue-title">{{ venue.nombre }}</h3>
-                  <span class="badge success">Sede activa</span>
+                  <span class="badge success">{{
+                    venue.verificada ? 'Cancha verificada' : 'Sede activa'
+                  }}</span>
                 </div>
 
                 <p class="venue-location">
@@ -379,12 +501,13 @@
                   <div class="row venue-actions" style="gap: 8px">
                     @if (hasVenueCoordinates(venue)) {
                       <a
+                        mat-stroked-button
                         [href]="getDirectionsUrl(venue)"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="btn btn-outline btn-sm btn-ruta"
                         [class.btn-square-icon]="layoutMode() === 'grid'"
-                        title="¿Cómo llegar? Abrir ruta en Google Maps"
+                        matTooltip="¿Cómo llegar? Abrir ruta en Google Maps"
                         aria-label="Abrir ruta en Google Maps"
                       >
                         <span class="material-symbols-outlined icon-18" aria-hidden="true"
@@ -396,11 +519,12 @@
                       </a>
                     } @else {
                       <button
+                        mat-stroked-button
                         type="button"
                         class="btn btn-outline btn-sm btn-ruta"
                         [class.btn-square-icon]="layoutMode() === 'grid'"
                         disabled
-                        title="La sede no tiene una ubicación registrada"
+                        matTooltip="La sede no tiene una ubicación registrada"
                         aria-label="La sede no tiene una ubicación registrada"
                       >
                         <span class="material-symbols-outlined icon-18" aria-hidden="true"
@@ -412,6 +536,7 @@
                       </button>
                     }
                     <a
+                      mat-flat-button
                       [routerLink]="['/sedes', venue.id]"
                       class="btn primary btn-sm btn-ver-canchas"
                       (click)="stop($event)"
@@ -436,10 +561,13 @@
               <span class="material-symbols-outlined icon-32" aria-hidden="true"
                 >sports_soccer</span
               >
-              <h3>Actualmente no hay canchas disponibles. Vuelve pronto.</h3>
-              <p>Estamos actualizando el catálogo de complejos deportivos disponibles.</p>
+              <h3>Aún no hay sedes verificadas publicadas</h3>
+              <p>
+                Los complejos aparecerán aquí cuando completen la revisión. Puedes volver a
+                consultar el catálogo más adelante.
+              </p>
               <div class="row" style="justify-content: center; margin-top: 12px">
-                <button type="button" class="btn primary" (click)="retryCatalog()">
+                <button mat-flat-button type="button" class="btn primary" (click)="retryCatalog()">
                   <span class="material-symbols-outlined icon-18" aria-hidden="true">refresh</span>
                   Actualizar sedes
                 </button>
@@ -463,12 +591,23 @@
                   filtros.
                 </p>
               }
-              <div class="row" style="justify-content: center; margin-top: 12px">
-                <button type="button" class="btn primary" (click)="resetFilters()">
+              <div
+                class="row"
+                style="justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 12px"
+              >
+                <button mat-flat-button type="button" class="btn primary" (click)="resetFilters()">
                   <span class="material-symbols-outlined icon-18" aria-hidden="true"
                     >filter_alt_off</span
                   >
                   Limpiar filtros
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="openAvailabilityWatchFromFilters()"
+                >
+                  <mat-icon aria-hidden="true">notifications_active</mat-icon>
+                  Avísame cuando haya cancha libre
                 </button>
               </div>
             </article>
@@ -476,15 +615,5 @@
         }
       }
     </section>
-  </div>
-
-  <div class="toast-popup" [class.show]="toastVisible()">
-    <span
-      class="material-symbols-outlined icon-20 icon"
-      [style.color]="toastAlert() ? 'var(--orange)' : 'var(--primary)'"
-      aria-hidden="true"
-      >{{ toastAlert() ? 'notifications_active' : 'check_circle' }}</span
-    >
-    <span>{{ toastText() }}</span>
   </div>
 </main>

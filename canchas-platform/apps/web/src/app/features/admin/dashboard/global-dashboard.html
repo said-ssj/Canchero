@@ -1,0 +1,369 @@
+<main class="global-dashboard" aria-labelledby="dashboard-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">ADMINISTRACIÓN DE CANCHERO</p>
+      <h1 id="dashboard-title">Resumen de plataforma</h1>
+      <p class="description">
+        Usuarios, sedes y actividad de todas las reservas, en un solo lugar.
+      </p>
+    </div>
+    <button
+      mat-icon-button
+      class="dashboard-icon"
+      type="button"
+      [disableRipple]="true"
+      aria-label="Actualizar resumen global"
+      matTooltip="Actualizar resumen"
+      [disabled]="loading()"
+      (click)="load()"
+    >
+      <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+    </button>
+  </header>
+
+  <section class="period-toolbar" aria-label="Período del resumen">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Período</mat-label>
+      <mat-select
+        [(ngModel)]="preset"
+        (selectionChange)="selectPreset($event.value)"
+        [disabled]="loading()"
+        panelClass="global-dashboard-overlay"
+      >
+        <mat-option [value]="7">Últimos 7 días</mat-option
+        ><mat-option [value]="30">Últimos 30 días</mat-option>
+        <mat-option [value]="90">Últimos 90 días</mat-option
+        ><mat-option [value]="0">Personalizado</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date-range">
+      <mat-label>Desde — hasta</mat-label>
+      <mat-date-range-input [rangePicker]="picker" [disabled]="loading()">
+        <input
+          matStartDate
+          [(ngModel)]="from"
+          (ngModelChange)="preset = 0"
+          placeholder="Fecha inicial"
+          aria-label="Fecha inicial"
+          required
+        />
+        <input
+          matEndDate
+          [(ngModel)]="to"
+          (ngModelChange)="preset = 0"
+          placeholder="Fecha final"
+          aria-label="Fecha final"
+          required
+        />
+      </mat-date-range-input>
+      <mat-datepicker-toggle
+        matIconSuffix
+        [for]="picker"
+        [disableRipple]="true"
+      ></mat-datepicker-toggle>
+      <mat-date-range-picker #picker panelClass="global-dashboard-overlay"></mat-date-range-picker>
+    </mat-form-field>
+    <button
+      mat-flat-button
+      [disableRipple]="true"
+      type="button"
+      [disabled]="loading()"
+      (click)="load()"
+    >
+      Consultar período
+    </button>
+    @if (data(); as d) {
+      <span class="updated"
+        >Actualizado {{ d.actualizadoEn | date: 'HH:mm' : 'America/Lima' }} · Perú</span
+      >
+    }
+  </section>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando resumen global" />
+      <span>Consultando datos de la plataforma…</span>
+    </div>
+  }
+  @if (error()) {
+    <mat-card appearance="outlined" class="error-state" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <div>
+        <strong>No se pudo mostrar el resumen</strong>
+        <p>{{ error() }}</p>
+      </div>
+      <button
+        mat-button
+        type="button"
+        [disableRipple]="true"
+        [disabled]="loading()"
+        (click)="load()"
+      >
+        Reintentar
+      </button>
+    </mat-card>
+  }
+  @if (data(); as d) {
+    <section aria-labelledby="platform-title">
+      <div class="section-heading">
+        <h2 id="platform-title">Estado actual</h2>
+        <span>No depende del período seleccionado</span>
+      </div>
+      <div class="metrics">
+        <mat-card appearance="outlined" class="metric"
+          ><span class="metric-label"
+            >Usuarios activos
+            <span class="material-symbols-outlined" aria-hidden="true">group</span></span
+          >
+          <strong>{{ d.plataforma.usuariosActivos | number }}</strong
+          ><span class="metric-note"
+            >{{ d.plataforma.usuariosInactivos | number }} cuentas inactivas</span
+          ></mat-card
+        >
+        <mat-card appearance="outlined" class="metric"
+          ><span class="metric-label"
+            >Dueños activos
+            <span class="material-symbols-outlined" aria-hidden="true">business_center</span></span
+          >
+          <strong>{{ d.plataforma.duenosActivos | number }}</strong
+          ><span class="metric-note">Cuentas con rol de propietario</span></mat-card
+        >
+        <mat-card appearance="outlined" class="metric"
+          ><span class="metric-label"
+            >Sedes activas
+            <span class="material-symbols-outlined" aria-hidden="true">stadium</span></span
+          >
+          <strong>{{ d.plataforma.sedesActivas | number }}</strong
+          ><span class="metric-note"
+            >{{ d.plataforma.sedesInactivas | number }} sedes inactivas</span
+          ></mat-card
+        >
+        <mat-card appearance="outlined" class="metric"
+          ><span class="metric-label"
+            >Canchas activas
+            <span class="material-symbols-outlined" aria-hidden="true">sports_soccer</span></span
+          >
+          <strong>{{ d.plataforma.canchasActivas | number }}</strong
+          ><span class="metric-note"
+            >{{ d.plataforma.canchasInactivas | number }} canchas o sedes inactivas</span
+          ></mat-card
+        >
+      </div>
+    </section>
+
+    <section aria-labelledby="period-title">
+      <div class="section-heading">
+        <h2 id="period-title">Actividad del período</h2>
+        <span>{{ d.desde | date: 'dd MMM yyyy' }} — {{ d.hasta | date: 'dd MMM yyyy' }}</span>
+      </div>
+      <div class="period-metrics">
+        <mat-card appearance="outlined" class="metric"
+          ><span class="metric-label"
+            >Reservas registradas
+            <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span
+          >
+          <strong>{{ d.periodo.reservas | number }}</strong
+          ><span class="metric-note">Según la fecha del partido</span></mat-card
+        >
+        <mat-card appearance="outlined" class="metric"
+          ><span class="metric-label"
+            >Cobros registrados
+            <span class="material-symbols-outlined" aria-hidden="true">payments</span></span
+          >
+          <strong>{{ d.periodo.cobrosRegistrados | currency: 'PEN' : 'S/ ' }}</strong
+          ><span class="metric-note"
+            >{{ d.periodo.registrosPago | number }} registros · fecha del pago</span
+          ></mat-card
+        >
+        <mat-card appearance="outlined" class="metric"
+          ><span class="metric-label"
+            >Reservas pendientes
+            <span class="material-symbols-outlined" aria-hidden="true">pending_actions</span></span
+          >
+          <strong>{{ d.periodo.pendientes | number }}</strong
+          ><span class="metric-note">No equivalen a pagos aprobados</span></mat-card
+        >
+      </div>
+      <p class="data-note">
+        Los importes corresponden a reservas; pueden incluir operaciones de prueba. No son ingresos
+        de Canchero ni liquidaciones bancarias. Se excluyen registros anulados, reembolsados y
+        contracargos; no incluyen ventas POS.
+      </p>
+    </section>
+
+    <div class="analysis-grid">
+      <mat-card appearance="outlined" class="activity-card">
+        <div class="section-heading">
+          <div>
+            <h2>Actividad de reservas</h2>
+            <p class="card-subtitle">Todas las sedes · incluye reservas canceladas</p>
+          </div>
+          <span class="material-symbols-outlined section-icon" aria-hidden="true">bar_chart</span>
+        </div>
+        @if (d.periodo.reservas > 0) {
+          <figure
+            class="chart"
+            role="img"
+            [attr.aria-label]="
+              d.periodo.reservas + ' reservas en el período. Consulta el detalle diario debajo.'
+            "
+          >
+            <div class="chart-bars">
+              @for (bar of activity(); track bar.desde) {
+                <div
+                  class="chart-column"
+                  [matTooltip]="bar.desde + ' a ' + bar.hasta + ': ' + bar.reservas + ' reservas'"
+                >
+                  <span class="bar" [style.height.%]="bar.height"></span>
+                </div>
+              }
+            </div>
+            <figcaption>
+              <span>{{ d.desde | date: 'dd MMM' }}</span
+              ><span>Reservas por día o grupo de días</span
+              ><span>{{ d.hasta | date: 'dd MMM' }}</span>
+            </figcaption>
+          </figure>
+        } @else {
+          <div class="empty-state">
+            <span class="material-symbols-outlined" aria-hidden="true">event_available</span
+            ><strong>No hay reservas en este período</strong
+            ><span>Prueba otro intervalo de fechas.</span>
+          </div>
+        }
+        <mat-expansion-panel class="daily-panel" hideToggle>
+          <mat-expansion-panel-header
+            ><mat-panel-title>Consultar detalle diario</mat-panel-title
+            ><span class="material-symbols-outlined" aria-hidden="true"
+              >unfold_more</span
+            ></mat-expansion-panel-header
+          >
+          <div class="daily-scroll">
+            <table class="daily-table">
+              <caption>
+                Reservas y cobros por fecha
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Reservas</th>
+                  <th scope="col">Cobros registrados</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (day of d.actividad; track day.fecha) {
+                  <tr>
+                    <th scope="row">{{ day.fecha | date: 'dd/MM/yyyy' }}</th>
+                    <td>{{ day.reservas | number }}</td>
+                    <td>{{ day.cobros | currency: 'PEN' : 'S/ ' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </mat-expansion-panel>
+      </mat-card>
+      <mat-card appearance="outlined" class="attention-card">
+        <div class="section-heading">
+          <div>
+            <h2>Atención prioritaria</h2>
+            <p class="card-subtitle">Estado actual de la plataforma</p>
+          </div>
+          <span class="material-symbols-outlined section-icon" aria-hidden="true"
+            >assignment_late</span
+          >
+        </div>
+        <div class="attention-line">
+          <span>Casos de moderación pendientes</span
+          ><strong>{{ d.atencion.revisionesPendientes ?? '—' }}</strong>
+        </div>
+        <a mat-stroked-button routerLink="/admin/moderacion" [disableRipple]="true"
+          >Revisar reportes
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a
+        >
+        <div class="attention-line">
+          <span>Operaciones de pago en revisión</span
+          ><strong>{{ d.atencion.pagosEnRevision ?? '—' }}</strong>
+        </div>
+        <div class="attention-line">
+          <span>Retenciones vencidas sin liberar</span
+          ><strong>{{ d.atencion.retencionesVencidas ?? '—' }}</strong>
+        </div>
+        <p class="data-note">
+          Las operaciones de pago se cuentan una vez, aunque incluyan varias reservas. «—» indica
+          que el módulo no está disponible.
+        </p>
+        <div class="status-list">
+          <h3>Estado de las reservas del período</h3>
+          @for (status of statuses(); track status.name) {
+            <div class="status-line">
+              <span>{{ status.name }}</span
+              ><strong>{{ status.value | number }}</strong>
+            </div>
+          }
+        </div>
+      </mat-card>
+    </div>
+
+    <mat-card appearance="outlined" class="venues-card">
+      <div class="section-heading">
+        <div>
+          <h2>Sedes con actividad</h2>
+          <p class="card-subtitle">Hasta 8 sedes, ordenadas por reservas del período</p>
+        </div>
+        <button mat-button type="button" [disableRipple]="true" (click)="openVenues()">
+          Administrar sedes
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+        </button>
+      </div>
+      @if (d.sedes.length) {
+        <div class="table-scroll">
+          <table mat-table [dataSource]="d.sedes" aria-label="Actividad por sede">
+            <ng-container matColumnDef="sede"
+              ><th mat-header-cell *matHeaderCellDef>Sede</th>
+              <td mat-cell *matCellDef="let row">
+                <strong>{{ row.nombre }}</strong
+                ><span class="venue-id">ID {{ row.id }}</span>
+              </td></ng-container
+            >
+            <ng-container matColumnDef="reservas"
+              ><th mat-header-cell *matHeaderCellDef>Reservas</th>
+              <td mat-cell *matCellDef="let row">{{ row.reservas | number }}</td></ng-container
+            >
+            <ng-container matColumnDef="pendientes"
+              ><th mat-header-cell *matHeaderCellDef>Pendientes</th>
+              <td mat-cell *matCellDef="let row">{{ row.pendientes | number }}</td></ng-container
+            >
+            <ng-container matColumnDef="cobros"
+              ><th mat-header-cell *matHeaderCellDef>Cobros registrados</th>
+              <td mat-cell *matCellDef="let row">
+                {{ row.cobros | currency: 'PEN' : 'S/ ' }}
+              </td></ng-container
+            >
+            <tr mat-header-row *matHeaderRowDef="columns"></tr>
+            <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state compact">
+          <strong>Sin actividad registrada en estas fechas</strong
+          ><span>Las sedes existentes siguen disponibles en Administración de sedes.</span>
+        </div>
+      }
+    </mat-card>
+
+    <nav class="quick-links" aria-label="Accesos de administración global">
+      <a mat-stroked-button [disableRipple]="true" routerLink="/admin/usuarios"
+        ><span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span> Usuarios
+        y roles</a
+      >
+      <a mat-stroked-button [disableRipple]="true" routerLink="/admin/moderacion"
+        ><span class="material-symbols-outlined" aria-hidden="true">policy</span> Moderación</a
+      >
+      <button mat-stroked-button [disableRipple]="true" type="button" (click)="openVenues()">
+        <span class="material-symbols-outlined" aria-hidden="true">stadium</span> Sedes de
+        plataforma
+      </button>
+    </nav>
+  }
+</main>

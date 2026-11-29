@@ -45,6 +45,67 @@ class DatabaseAuthServiceTest {
     }
 
     @Test
+    void ownerValidationReleasesItsConnectionBeforeCheckingApproval() throws Exception {
+        jdbc.update("insert into rol values (3,'dueno','A')");
+        jdbc.update("update usuario set id_rol=3 where id_usuario=?",owner);
+        OwnerApprovalTestSupport.approve(jdbc,owner);
+        var config=new com.zaxxer.hikari.HikariConfig();
+        config.setDataSource(jdbc.getDataSource());
+        config.setMaximumPoolSize(1);
+        config.setMinimumIdle(1);
+        config.setConnectionTimeout(300);
+        try(var pool=new com.zaxxer.hikari.HikariDataSource(config)) {
+            var pooledService=new AuthService(new JdbcTemplate(pool),new AuthTokenService("unit-test-only-secret"));
+            assertEquals("dueno",pooledService.currentUser(owner).orElseThrow().rol());
+            try(var executor=java.util.concurrent.Executors.newFixedThreadPool(4)) {
+                var tasks=new java.util.ArrayList<java.util.concurrent.Future<String>>();
+                for(int i=0;i<8;i++) tasks.add(executor.submit(()->pooledService.currentUser(owner).orElseThrow().rol()));
+                for(var task:tasks) assertEquals("dueno",task.get(5,java.util.concurrent.TimeUnit.SECONDS));
+            }
+            jdbc.update("update verificacion_dueno_solicitud set estado='SUSPENDIDA'");
+            assertEquals("cliente",pooledService.currentUser(owner).orElseThrow().rol());
+        }
+    }
+
+    @Test
+    void localPresentationRestoresExistingOwnersWithoutGrantingRolesToPlayers() {
+        jdbc.update("insert into rol values (3,'dueno','A')");
+        jdbc.update("update usuario set id_rol=3 where id_usuario=?", owner);
+        assertEquals("cliente", service.currentUser(owner).orElseThrow().rol());
+        var local = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("APP_ENVIRONMENT", "development")
+                .withProperty("server.address", "127.0.0.1")
+                .withProperty("CANCHERO_LOCAL_CATALOG_PREVIEW", "true")
+                .withProperty("CANCHERO_LOCAL_OWNER_PREVIEW", "true");
+        service.configureLocalOwnerPreview(local);
+        var user = service.currentUser(owner).orElseThrow();
+        assertEquals("dueno", user.rol());
+        assertTrue(user.localOwnerPreview());
+        assertFalse(user.verificacionDuenoRequerida());
+        UUID anotherOwner = UUID.randomUUID();
+        jdbc.update("insert into usuario(id_usuario,id_rol,nombre,correo,estado) values (?,3,'Otro dueño','other-owner@example.test','A')", anotherOwner);
+        assertEquals("dueno", service.currentUser(anotherOwner).orElseThrow().rol());
+        assertTrue(service.currentUser(anotherOwner).orElseThrow().localOwnerPreview());
+        OwnerApprovalTestSupport.approve(jdbc, owner);
+        jdbc.update("update verificacion_dueno_solicitud set estado='SUSPENDIDA' where id_usuario=?", owner);
+        assertEquals("cliente", service.currentUser(owner).orElseThrow().rol());
+        assertFalse(service.currentUser(owner).orElseThrow().localOwnerPreview());
+        jdbc.update("delete from verificacion_dueno_solicitud where id_usuario=?", owner);
+        jdbc.update("update usuario set id_rol=2 where id_usuario=?", owner);
+        assertEquals("cliente", service.currentUser(owner).orElseThrow().rol());
+        assertFalse(service.currentUser(owner).orElseThrow().localOwnerPreview());
+        jdbc.update("update usuario set id_rol=3 where id_usuario=?", owner);
+        local.withProperty("CANCHERO_LOCAL_OWNER_PREVIEW", "false");
+        service.configureLocalOwnerPreview(local);
+        assertEquals("cliente", service.currentUser(owner).orElseThrow().rol());
+        local.withProperty("CANCHERO_LOCAL_OWNER_PREVIEW", "true");
+        local.withProperty("APP_ENVIRONMENT", "production");
+        assertThrows(IllegalStateException.class, () -> service.configureLocalOwnerPreview(local));
+        local.withProperty("APP_ENVIRONMENT", "development").withProperty("server.address", "0.0.0.0");
+        assertThrows(IllegalStateException.class, () -> service.configureLocalOwnerPreview(local));
+    }
+
+    @Test
     void rejectsIncorrectPasswordInactiveUserAndInactiveRole() {
         assertEquals(401, statusOf(new LoginRequest("dueno@canchero.pe", "wrong")));
         jdbc.update("update usuario set estado='I'");
@@ -109,6 +170,53 @@ class DatabaseAuthServiceTest {
         var auth = service.register(new RegisterRequest("Jugador", "jugador@example.test", "", "cliente", "unit-test-only-password")).orElseThrow();
         assertEquals("jugador@example.test", auth.user().email());
         assertEquals("cliente", auth.user().rol());
+    }
+
+    @Test
+    void publicOwnerIntentAlwaysCreatesPlayerUntilIndependentApproval() {
+        jdbc.update("insert into rol values (3,'dueno','A')");
+        for(String role:java.util.List.of("dueno","dueño","owner","propietario")) {
+            var registered=service.register(new RegisterRequest("Solicitante",UUID.randomUUID()+"@example.test","",role,"unit-test-only-password")).orElseThrow();
+            assertEquals("cliente",registered.user().rol());
+            assertEquals(2,jdbc.queryForObject("select id_rol from usuario where id_usuario=?",Integer.class,UUID.fromString(registered.user().id())));
+        }
+        for(String role:java.util.List.of("admin","superadmin","cajero","almacen")) {
+            assertEquals(400,assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.register(
+                new RegisterRequest("Solicitante",UUID.randomUUID()+"@example.test","",role,"unit-test-only-password"))).getStatusCode().value());
+        }
+    }
+
+    @Test
+    void storedOwnerCannotEnterPanelWithoutCurrentFiveLayerApproval() throws Exception {
+        jdbc.update("insert into rol values (3,'dueno','A')");
+        jdbc.update("update usuario set id_rol=3 where id_usuario=?",owner);
+        var token=service.login(new LoginRequest("dueno@canchero.pe","unit-test-only-password")).orElseThrow();
+        assertEquals("cliente",token.user().rol());
+        assertEquals("cliente",service.currentUser(owner).orElseThrow().rol());
+        assertTrue(service.currentUser(owner).orElseThrow().verificacionDuenoRequerida());
+        // Incluso con una sede cuyo dueño sea esa misma cuenta, no se interpreta como personal autorizado.
+        jdbc.execute("create table sede(id_sede int primary key,id_dueno uuid,estado varchar)");
+        jdbc.update("insert into sede values(1,?,'A')",owner);
+        assertFalse(service.hasStaffAssignment(token.user()));
+        var panel=MockMvcBuilders.standaloneSetup(new PanelProbe())
+            .addInterceptors(new ApiAuthorizationInterceptor(new AuthTokenService("unit-test-only-secret"),service)).build();
+        panel.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/cash/approval-probe")
+            .header("Authorization","Bearer "+token.token())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        OwnerApprovalTestSupport.approve(jdbc,owner);
+        assertEquals("dueno",service.currentUser(owner).orElseThrow().rol());
+        assertFalse(service.currentUser(owner).orElseThrow().verificacionDuenoRequerida());
+        panel.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/cash/approval-probe")
+            .header("Authorization","Bearer "+token.token())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        jdbc.update("update verificacion_dueno_solicitud set checklist_capa4_cobro=false");
+        assertEquals("cliente",service.currentUser(owner).orElseThrow().rol());
+        jdbc.update("update verificacion_dueno_solicitud set checklist_capa4_cobro=true,estado='SUSPENDIDA'");
+        assertEquals("cliente",service.currentUser(owner).orElseThrow().rol());
+    }
+
+    @org.springframework.web.bind.annotation.RestController
+    static class PanelProbe {
+        @org.springframework.web.bind.annotation.GetMapping("/api/cash/approval-probe")
+        public java.util.Map<String,String> panel() { return java.util.Map.of("status","ok"); }
     }
 
     private MockMvc refreshMvc(AuthTokenService tokens) {
@@ -182,7 +290,7 @@ class DatabaseAuthServiceTest {
     }
 
     @Test
-    void registerAllowsPlayerAndOwnerRolesViaPublicEndpoint() throws Exception {
+    void registerKeepsOwnerRequestsWithoutPanelPrivileges() throws Exception {
         MockMvc mvc = refreshMvc(new AuthTokenService("unit-test-only-secret"));
         jdbc.update("insert into rol values (3, 'dueño', 'A')");
 
@@ -227,7 +335,7 @@ class DatabaseAuthServiceTest {
                         }
                         """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.user.rol").value("dueño"));
+                .andExpect(jsonPath("$.user.rol").value("cliente"));
 
         // Owner registration with 'owner'
         mvc.perform(post("/api/auth/register").contentType("application/json")
@@ -241,7 +349,7 @@ class DatabaseAuthServiceTest {
                         }
                         """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.user.rol").value("dueño"));
+                .andExpect(jsonPath("$.user.rol").value("cliente"));
 
         // Default role when omitted or blank -> 'cliente'
         mvc.perform(post("/api/auth/register").contentType("application/json")

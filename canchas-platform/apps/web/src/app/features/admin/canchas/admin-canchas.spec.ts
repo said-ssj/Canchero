@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { MatSelect } from '@angular/material/select';
 import { vi } from 'vitest';
 import { DatabaseService } from '@core/supabase/database.service';
 import { AdminCanchas } from './admin-canchas';
@@ -223,9 +225,64 @@ describe('AdminCanchas', () => {
     const selects = fixture.nativeElement.querySelectorAll(
       '.management-editor mat-select',
     ) as NodeListOf<HTMLElement>;
-    expect(selects.length).toBe(4);
+    expect(selects.length).toBe(5);
     expect(selects[1].textContent).toContain('Fútbol 7 (14 jugadores)');
     expect(selects[3].textContent).toContain(component['nuevaCanchaCobertura']());
+    expect(selects[4].textContent).toContain('18:00');
+  });
+
+  it('loads and selects any night-tariff start hour including hours earlier than 17:00 or with seconds', async () => {
+    const earlyCourt = { ...courts()[0], hora_inicio_noche: '16:00:00' };
+    courts.set([earlyCourt]);
+    component['editarCancha'](earlyCourt);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component['nuevaCanchaHoraInicioNoche']()).toBe('16:00');
+    const selects = fixture.nativeElement.querySelectorAll(
+      '.management-editor mat-select',
+    ) as NodeListOf<HTMLElement>;
+    expect(selects[4].textContent).toContain('16:00');
+    expect(fixture.nativeElement.querySelector('.management-preview')?.textContent).toContain(
+      'Tarifa nocturna desde las 16:00',
+    );
+
+    const nightSelectDe = fixture.debugElement.queryAll(By.css('.management-editor mat-select'))[4];
+    const nightSelect = nightSelectDe.componentInstance as MatSelect;
+    nightSelect.selectionChange.emit({ source: nightSelect, value: '21:00' } as any);
+    fixture.detectChanges();
+
+    expect(component['nuevaCanchaHoraInicioNoche']()).toBe('21:00');
+    expect(fixture.nativeElement.querySelector('.management-preview')?.textContent).toContain(
+      'Tarifa nocturna desde las 21:00',
+    );
+
+    component['guardarNuevaCancha']();
+    expect(updateCancha).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        hora_inicio_noche: '21:00',
+      }),
+    );
+
+    component['abrirFormularioNuevaCancha']();
+    fixture.detectChanges();
+    component['nuevaCanchaNombre'].set('Cancha Tarde');
+    const newNightSelectDe = fixture.debugElement.queryAll(
+      By.css('.management-editor mat-select'),
+    )[4];
+    const newNightSelect = newNightSelectDe.componentInstance as MatSelect;
+    newNightSelect.selectionChange.emit({ source: newNightSelect, value: '16:00' } as any);
+    fixture.detectChanges();
+    component['guardarNuevaCancha']();
+
+    expect(createCancha).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nombre: 'Cancha Tarde',
+        hora_inicio_noche: '16:00',
+      }),
+    );
   });
 
   it('disables unsupported individual schedule saves instead of simulating persistence', () => {

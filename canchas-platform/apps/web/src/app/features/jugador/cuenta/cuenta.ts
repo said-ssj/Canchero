@@ -11,7 +11,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatIconModule } from '@angular/material/icon';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { AuthService, PlayerProfile } from '@core/auth/auth.service';
@@ -39,7 +38,6 @@ interface NotificationPreferencesDto {
     MatButtonToggleModule,
     MatSlideToggleModule,
     MatIconModule,
-    MatChipsModule,
     MatSnackBarModule,
     MatDialogModule,
   ],
@@ -74,8 +72,8 @@ export class AccountSettingsPage {
   protected readonly savingProfile = signal(false);
   protected readonly profileError = signal('');
 
-  // Canales y tipos de notificación
-  protected notifWhatsApp = true;
+  // Canales y tipos de notificación (solo en la app activo mientras WhatsApp no esté conectado)
+  protected notifWhatsApp = false;
   protected notifEmail = true;
   protected notifBookingConfirmation = true;
   protected notifMatchReminder = true;
@@ -203,7 +201,7 @@ export class AccountSettingsPage {
         const saved = localStorage.getItem('canchero_user_notifications');
         if (saved) {
           const parsed = JSON.parse(saved);
-          this.notifWhatsApp = parsed.whatsapp ?? true;
+          this.notifWhatsApp = false;
           this.notifEmail = parsed.email ?? true;
           this.notifBookingConfirmation = parsed.bookingConfirmation ?? true;
           this.notifMatchReminder = parsed.matchReminder ?? true;

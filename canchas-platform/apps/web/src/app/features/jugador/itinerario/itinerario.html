@@ -127,7 +127,11 @@
                     <span class="material-symbols-outlined icon" aria-hidden="true">{{
                       statusIcon(reserva.status)
                     }}</span>
-                    {{ statusLabel(reserva.status) }}
+                    {{
+                      reserva.status === 'PENDIENTE'
+                        ? 'Pendiente de pago'
+                        : statusLabel(reserva.status)
+                    }}
                   </span>
                 </div>
 
@@ -181,21 +185,43 @@
 
               <!-- Acciones de Reserva -->
               <div class="booking-actions">
-                <button type="button" class="btn primary" (click)="openQr(reserva)">
-                  <span class="material-symbols-outlined icon" aria-hidden="true">qr_code</span>
-                  Ver pase QR
-                </button>
-                <button
-                  type="button"
-                  class="btn"
-                  (click)="compartirWhatsApp(reserva)"
-                  title="Compartir convocatoria por WhatsApp"
-                >
-                  <span class="material-symbols-outlined icon" aria-hidden="true">share</span>
-                  Compartir
-                </button>
+                @if (reserva.status === 'PENDIENTE') {
+                  <p class="small">
+                    Sin confirmar: completa el pago antes de que venza la retención.
+                  </p>
+                  <button
+                    mat-flat-button
+                    type="button"
+                    class="btn primary"
+                    (click)="continuePayment(reserva)"
+                  >
+                    <mat-icon aria-hidden="true">payment</mat-icon> Continuar pago
+                  </button>
+                }
+                @if (canShowPass(reserva)) {
+                  <button
+                    mat-flat-button
+                    type="button"
+                    class="btn primary"
+                    (click)="openQr(reserva)"
+                  >
+                    <span class="material-symbols-outlined icon" aria-hidden="true">qr_code</span>
+                    Ver pase QR
+                  </button>
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="btn"
+                    (click)="compartirWhatsApp(reserva)"
+                    matTooltip="Compartir convocatoria por WhatsApp"
+                  >
+                    <span class="material-symbols-outlined icon" aria-hidden="true">share</span>
+                    Compartir
+                  </button>
+                }
                 @if (reserva.status === 'CONFIRMADO' || reserva.status === 'PENDIENTE') {
                   <button
+                    mat-stroked-button
                     type="button"
                     class="btn"
                     style="color: var(--danger); border-color: var(--line)"
@@ -204,6 +230,18 @@
                   >
                     <span class="material-symbols-outlined icon" aria-hidden="true">close</span>
                     {{ isCancelling() === reserva.id ? 'Cancelando...' : 'Cancelar reserva' }}
+                  </button>
+                }
+                @if (reserva.status !== 'CANCELADO') {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="btn"
+                    matTooltip="Reportar un problema con la reserva"
+                    (click)="reportarProblema(reserva)"
+                  >
+                    <span class="material-symbols-outlined icon" aria-hidden="true">flag</span>
+                    Reportar problema
                   </button>
                 }
               </div>
@@ -350,7 +388,7 @@
           >
           <h3 style="font-size: 15px; margin-top: 8px">Sin pases activos</h3>
           <p class="muted small" style="margin-top: 4px">
-            Cuando reserves una cancha, aquí aparecerá tu pase de acceso inmediato.
+            Tu pase aparecerá cuando el pago esté aprobado y la reserva confirmada.
           </p>
         </div>
       }
@@ -370,10 +408,11 @@
       <div class="dialog-header">
         <h2 style="font-size: 16px; margin: 0">Pase de Acceso Oficial</h2>
         <button
+          mat-icon-button
           type="button"
           class="btn icon-only"
           (click)="closeQr()"
-          title="Cerrar"
+          matTooltip="Cerrar"
           aria-label="Cerrar modal"
         >
           <span class="material-symbols-outlined icon" aria-hidden="true">close</span>

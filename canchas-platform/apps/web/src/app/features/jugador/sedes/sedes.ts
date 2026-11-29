@@ -1,46 +1,157 @@
+import { ApproximateLocationControl } from '@shared/components/approximate-location/approximate-location';
+import { ApproximateLocation } from '@core/services/approximate-location.service';
 import { VenuePreferences } from '@core/services/venue-preferences.service';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, convertToParamMap } from '@angular/router';
+import { SeoService } from '@core/services/seo.service';
 import { DatabaseService } from '@core/supabase/database.service';
 import { CourtFilterService, type CourtFacet } from '@core/services/court-filter.service';
 import { MapsService } from '@core/services/maps.service';
+import { ToastService } from '@core/services/toast.service';
+import { VenueAlertsService } from '@core/services/venue-alerts.service';
 import { normalizeText } from '@core/models/search.model';
+import { getLimaDate } from '@core/utils/availability.utils';
+import { VenueAlertBell } from '@shared/components/venue-alert-bell/venue-alert-bell';
+import { VenueAlertDialog } from '@shared/components/venue-alert-dialog/venue-alert-dialog';
+import { VenuesExplorerMap } from '@shared/components/venues-explorer-map/venues-explorer-map';
 import type { Venue } from '@shared/models/venue.model';
+import { PERU_ZONES, classifyVenueZone, type PeruZoneId } from '@shared/utils/peru-zones';
+import {
+  resolveDistrictFromSlug,
+  resolveSportFromSlug,
+  slugifySegment,
+} from '@shared/utils/seo-slugs';
 
 @Component({
   imports: [
     RouterLink,
+    MatButtonModule,
+    MatDatepickerModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
-    MatProgressSpinnerModule,
     MatSelectModule,
     MatTooltipModule,
+    VenueAlertBell,
+    VenuesExplorerMap,
+    ApproximateLocationControl,
   ],
+  providers: [provideNativeDateAdapter()],
   selector: 'app-sedes',
   styleUrl: './sedes.css',
   templateUrl: './sedes.html',
 })
 export class Sedes {
+  protected readonly location = inject(ApproximateLocation);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly db = inject(DatabaseService);
   protected readonly courtFilters = inject(CourtFilterService);
   private readonly mapsService = inject(MapsService);
+  private readonly toast = inject(ToastService);
   protected readonly preferences = inject(VenuePreferences);
+  protected readonly venueAlerts = inject(VenueAlertsService);
+  private readonly dialog = inject(MatDialog);
+  private readonly seo = inject(SeoService, { optional: true });
 
   private readonly queryParams = toSignal(this.route.queryParamMap);
+  private readonly routeParams = this.route.paramMap
+    ? toSignal(this.route.paramMap, {
+        initialValue: this.route.snapshot?.paramMap ?? convertToParamMap({}),
+      })
+    : signal(this.route.snapshot?.paramMap ?? convertToParamMap({}));
+
+  protected readonly friendlySeoHeading = computed(() => {
+    const pp = this.routeParams();
+    const sportSlug = (pp?.get('deporte') || '').trim();
+    const districtSlug = (pp?.get('distrito') || '').trim();
+    if (!sportSlug && !districtSlug) {
+      return {
+        title: 'Sedes deportivas',
+        subtitle: 'Encuentra una cancha para tu próximo partido.',
+      };
+    }
+    const sport = resolveSportFromSlug(sportSlug);
+    const districtName = resolveDistrictFromSlug(
+      districtSlug,
+      this.venues()
+        .map((v) => v.distrito)
+        .filter(Boolean),
+    );
+    const title = [
+      sport ? `Canchas de ${sport.label}` : 'Canchas deportivas',
+      districtName ? `en ${districtName}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const subtitle = districtName
+      ? `Complejos deportivos verificados en ${districtName} con horarios reales y reserva en línea.`
+      : 'Complejos deportivos verificados con horarios reales y reserva en línea.';
+    return { title, subtitle };
+  });
+
+  protected readonly zonaLabel = computed(() => {
+    const z = this.zona();
+    if (z === 'all') return '';
+    return PERU_ZONES.find((item) => item.id === z)?.label ?? z;
+  });
 
   constructor() {
+    effect(() => {
+      const pp = this.routeParams();
+      const allVenues = this.venues();
+      untracked(() => {
+        if (!pp) return;
+        const sportSlug = (pp.get('deporte') || '').trim();
+        const districtSlug = (pp.get('distrito') || '').trim();
+        if (!sportSlug && !districtSlug) return;
+
+        const sport = resolveSportFromSlug(sportSlug);
+        if (sport) {
+          if (sport.formato) {
+            this.courtFilters.setFormato(sport.formato);
+            this.deporte.set('all');
+          } else {
+            this.deporte.set(sport.label);
+          }
+        }
+
+        const districts = allVenues.map((v) => v.distrito).filter(Boolean);
+        if (districtSlug) {
+          if (slugifySegment(districtSlug) === 'lima') {
+            this.ciudad.set('Lima');
+            this.distrito.set('all');
+          } else {
+            const matchedDistrict = resolveDistrictFromSlug(districtSlug, districts);
+            if (matchedDistrict) {
+              this.distrito.set(matchedDistrict);
+            }
+          }
+        }
+
+        const heading = this.friendlySeoHeading();
+        const canonicalSegments = [sportSlug, districtSlug].filter(Boolean).join('/');
+        this.seo?.update({
+          title: `${heading.title} | Canchero`,
+          description: heading.subtitle,
+          canonicalPath: canonicalSegments ? `/canchas/${canonicalSegments}` : '/sedes',
+        });
+      });
+    });
+
     effect(() => {
       const qp = this.queryParams();
       // La URL hidrata los filtros; escribir en el buscador no debe volver a aplicar una URL anterior.
@@ -62,16 +173,54 @@ export class Sedes {
           this.distrito.set(distritoVal);
         }
 
+        const zonaVal = (qp.get('zona') || '').trim() as PeruZoneId;
+        if (
+          zonaVal === 'lima-centro' ||
+          zonaVal === 'lima-norte' ||
+          zonaVal === 'lima-sur' ||
+          zonaVal === 'lima-este' ||
+          zonaVal === 'callao' ||
+          zonaVal === 'otras-ciudades'
+        ) {
+          this.zona.set(zonaVal);
+        } else if (!qp.get('zona') && this.zona() !== 'all') {
+          this.zona.set('all');
+        }
+
+        const vistaVal = (qp.get('vista') || '').trim().toLowerCase();
+        if (vistaVal === 'mapa') {
+          this.layoutMode.set('map');
+        }
+
         const formatoVal = qp.get('formato');
         if (formatoVal) {
-          let mapped = formatoVal.toLowerCase();
-          if (mapped === 'futbol-7' || mapped === 'futbol 7') mapped = 'f7';
-          else if (mapped === 'futbol-5' || mapped === 'futbol 5') mapped = 'f5';
-          else if (mapped === 'futbol-6' || mapped === 'futbol 6') mapped = 'f6';
-          else if (mapped === 'futbol-8' || mapped === 'futbol 8') mapped = 'f8';
-          else if (mapped === 'futbol-9' || mapped === 'futbol 9') mapped = 'f9';
-          else if (mapped === 'futbol-11' || mapped === 'futbol 11') mapped = 'f11';
+          const mapped = this.mapSportToFormato(formatoVal) ?? formatoVal.toLowerCase();
           this.courtFilters.setFormato(mapped);
+        }
+
+        const deporteVal = qp.get('deporte');
+        if (deporteVal) {
+          const mappedFormato = this.mapSportToFormato(deporteVal);
+          if (mappedFormato && !formatoVal) {
+            this.courtFilters.setFormato(mappedFormato);
+            this.deporte.set('all');
+          } else if (!mappedFormato) {
+            this.deporte.set(deporteVal.trim());
+          }
+        }
+
+        const fechaRaw = (qp.get('fecha') || '').trim();
+        const horaRaw = (qp.get('hora') || '').trim();
+        const nextFecha = /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? fechaRaw : '';
+        const nextHora = /^\d{1,2}(:\d{2})?$/.test(horaRaw)
+          ? `${horaRaw.split(':')[0].padStart(2, '0')}:00`
+          : '';
+        if (nextFecha !== this.fecha() || nextHora !== this.hora()) {
+          this.fecha.set(nextFecha || (nextHora ? getLimaDate() : ''));
+          this.hora.set(nextHora);
+          if (this.fecha() || this.hora()) {
+            void this.refreshServerAvailability();
+          }
         }
 
         const superficieVal = qp.get('superficie');
@@ -100,7 +249,8 @@ export class Sedes {
   protected readonly catalogError = computed(() => this.db.catalogError());
   protected readonly showSkeleton = computed(() => this.isLoading() && !this.venues().length);
   protected readonly fallbackVenueImg = '/images/venue-placeholder.svg';
-  protected readonly layoutMode = signal<'grid' | 'list'>('list');
+  protected readonly layoutMode = signal<'grid' | 'list' | 'map'>('list');
+  protected readonly zona = signal<PeruZoneId | 'all'>('all');
   protected readonly sortBy = signal<'recomendados' | 'precio_asc' | 'rating_desc'>('recomendados');
   private readonly brokenPhotoIds = signal<Set<string>>(new Set());
 
@@ -189,15 +339,31 @@ export class Sedes {
   protected readonly ciudad = signal('all');
   protected readonly distrito = signal('all');
   protected readonly busqueda = signal('');
+  protected readonly deporte = signal('all');
+  protected readonly fecha = signal('');
+  protected readonly hora = signal('');
   protected readonly view = signal<'all' | 'fav'>('all');
+  protected readonly availableVenueIds = signal<Set<string> | null>(null);
+  protected readonly availabilityChecking = signal(false);
+  protected readonly availabilityError = signal('');
+  private availabilityReqId = 0;
+
+  protected readonly minDate = new Date(new Date().setHours(0, 0, 0, 0));
+  protected readonly selectedDateObj = computed<Date | null>(() => {
+    const val = this.fecha();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return null;
+    const [y, m, d] = val.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  });
+
+  protected readonly hourOptions = Array.from({ length: 16 }, (_, idx) => {
+    const h = idx + 8;
+    const hh = String(h).padStart(2, '0');
+    const end = h + 1 === 24 ? '00' : String(h + 1).padStart(2, '0');
+    return { value: `${hh}:00`, label: `${hh}:00 - ${end}:00` };
+  });
 
   protected readonly favorites = this.preferences.favorites;
-
-  protected readonly toastText = signal('');
-  protected readonly toastAlert = signal(false);
-  protected readonly toastVisible = signal(false);
-
-  private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly distritoOptions = computed<{
     topLabel: string;
@@ -228,10 +394,23 @@ export class Sedes {
         venue.distrito.toLowerCase() !== this.distrito().toLowerCase()
       )
         return false;
+      if (this.zona() !== 'all' && classifyVenueZone(venue) !== this.zona()) return false;
       return true;
     });
     if (this.view() === 'fav') {
       venues = venues.filter((venue) => this.favorites().has(venue.id));
+    }
+    if (this.deporte() !== 'all') {
+      const sportNeedle = normalizeText(this.deporte());
+      venues = venues.filter((venue) =>
+        venue.canchas.some((c) =>
+          normalizeText(`${c.formato || ''} ${c.tipo || ''}`).includes(sportNeedle),
+        ),
+      );
+    }
+    if ((this.fecha() || this.hora()) && this.availableVenueIds() !== null) {
+      const allowedIds = this.availableVenueIds()!;
+      venues = venues.filter((venue) => allowedIds.has(venue.id));
     }
     const query = normalizeText(this.busqueda());
     if (query) {
@@ -263,7 +442,7 @@ export class Sedes {
     if (sort === 'rating_desc') {
       return [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
     }
-    return list;
+    return this.location.rank(list);
   });
   protected readonly courtOptions = computed(() => ({
     formato: this.courtFilters.optionsFor('formato', this.scopedCourts()),
@@ -287,6 +466,10 @@ export class Sedes {
     () =>
       this.ciudad() !== 'all' ||
       this.distrito() !== 'all' ||
+      this.zona() !== 'all' ||
+      this.deporte() !== 'all' ||
+      this.fecha() !== '' ||
+      this.hora() !== '' ||
       this.busqueda().trim() !== '' ||
       this.courtFilters.hasActiveCourtFilters() ||
       this.view() === 'fav',
@@ -352,9 +535,104 @@ export class Sedes {
     this.view.set('all');
     this.ciudad.set('all');
     this.distrito.set('all');
+    this.zona.set('all');
+    this.deporte.set('all');
+    this.fecha.set('');
+    this.hora.set('');
+    this.availableVenueIds.set(null);
+    this.availabilityError.set('');
     this.busqueda.set('');
     this.courtFilters.resetCourtFilters();
     this.updateUrlParams();
+  }
+
+  protected onMapZoneChange(zone: PeruZoneId | 'all'): void {
+    if (this.zona() === zone) return;
+    this.zona.set(zone);
+    this.updateUrlParams();
+  }
+
+  protected onDatePicked(date: Date | null): void {
+    if (!date) {
+      this.clearDateTimeFilter();
+      return;
+    }
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    this.fecha.set(`${y}-${m}-${d}`);
+    void this.refreshServerAvailability();
+    this.updateUrlParams();
+  }
+
+  protected onHoraChange(value: string): void {
+    this.hora.set(value);
+    if (value && !this.fecha()) {
+      this.fecha.set(getLimaDate());
+    }
+    if (!this.fecha() && !value) {
+      this.availableVenueIds.set(null);
+      this.availabilityError.set('');
+    } else {
+      void this.refreshServerAvailability();
+    }
+    this.updateUrlParams();
+  }
+
+  protected clearZonaFilter(): void {
+    this.zona.set('all');
+    this.updateUrlParams();
+  }
+
+  protected clearDateTimeFilter(): void {
+    this.fecha.set('');
+    this.hora.set('');
+    this.availableVenueIds.set(null);
+    this.availabilityError.set('');
+    this.updateUrlParams();
+  }
+
+  private async refreshServerAvailability(): Promise<void> {
+    if (!this.fecha() && !this.hora()) {
+      this.availableVenueIds.set(null);
+      this.availabilityChecking.set(false);
+      this.availabilityError.set('');
+      return;
+    }
+    if (typeof this.db.fetchAvailableVenueIds !== 'function') return;
+    const reqId = ++this.availabilityReqId;
+    this.availabilityChecking.set(true);
+    this.availabilityError.set('');
+    try {
+      const ids = await this.db.fetchAvailableVenueIds(
+        this.fecha() || getLimaDate(),
+        this.hora() || undefined,
+      );
+      if (reqId === this.availabilityReqId) {
+        this.availableVenueIds.set(ids);
+      }
+    } catch {
+      if (reqId === this.availabilityReqId) {
+        this.availableVenueIds.set(null);
+        this.availabilityError.set('No se pudo validar disponibilidad horaria en el servidor.');
+      }
+    } finally {
+      if (reqId === this.availabilityReqId) {
+        this.availabilityChecking.set(false);
+      }
+    }
+  }
+
+  private mapSportToFormato(raw: string): string | null {
+    const clean = normalizeText(raw).replaceAll('-', ' ');
+    if (clean === 'f5' || clean === 'futbol 5') return 'f5';
+    if (clean === 'f6' || clean === 'futbol 6') return 'f6';
+    if (clean === 'f7' || clean === 'futbol 7') return 'f7';
+    if (clean === 'f8' || clean === 'futbol 8') return 'f8';
+    if (clean === 'f9' || clean === 'futbol 9') return 'f9';
+    if (clean === 'f11' || clean === 'futbol 11') return 'f11';
+    if (clean === 'playa' || clean === 'futbol playa') return 'playa';
+    return null;
   }
 
   private updateUrlParams(): void {
@@ -364,6 +642,10 @@ export class Sedes {
     params['buscar'] = null;
     params['ciudad'] = this.ciudad() !== 'all' ? this.ciudad() : null;
     params['distrito'] = this.distrito() !== 'all' ? this.distrito() : null;
+    params['zona'] = this.zona() !== 'all' ? this.zona() : null;
+    params['deporte'] = this.deporte() !== 'all' ? this.deporte() : null;
+    params['fecha'] = this.fecha() ? this.fecha() : null;
+    params['hora'] = this.hora() ? this.hora() : null;
     params['formato'] = this.courtFilters.formato() !== 'all' ? this.courtFilters.formato() : null;
     params['superficie'] =
       this.courtFilters.superficie() !== 'all' ? this.courtFilters.superficie() : null;
@@ -414,13 +696,50 @@ export class Sedes {
       );
   }
 
-  private showToast(message: string, isAlert: boolean): void {
-    this.toastText.set(message);
-    this.toastAlert.set(isAlert);
-    this.toastVisible.set(true);
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
+  protected getVenueSports(venue: Venue): string[] {
+    const list: string[] = [];
+    for (const c of venue.canchas) {
+      if (!c.disponible) continue;
+      const label = (c.formato || c.tipo || '').trim();
+      if (label && !list.includes(label)) list.push(label);
     }
-    this.toastTimer = setTimeout(() => this.toastVisible.set(false), 2600);
+    return list;
+  }
+
+  protected openAvailabilityWatchFromFilters(): void {
+    if (
+      !this.venueAlerts.requireLoginOrRedirect(
+        'Inicia sesión para recibir alertas cuando haya cancha libre.',
+      )
+    ) {
+      return;
+    }
+    const availableDistricts = [
+      ...new Set(
+        this.venues()
+          .map((v) => (v.distrito || '').trim())
+          .filter(Boolean),
+      ),
+    ].sort((a, b) => a.localeCompare(b, 'es'));
+    const availableSports = [...new Set(this.venues().flatMap((v) => this.getVenueSports(v)))].sort(
+      (a, b) => a.localeCompare(b, 'es'),
+    );
+    this.dialog.open(VenueAlertDialog, {
+      data: {
+        mode: 'availability',
+        distrito: this.distrito() !== 'all' ? this.distrito() : availableDistricts[0],
+        initialFecha: this.fecha() || getLimaDate(),
+        initialHora: this.hora() || '19:00',
+        availableDistricts,
+        availableSports,
+      },
+      width: '560px',
+      maxWidth: '94vw',
+      autoFocus: false,
+    });
+  }
+
+  private showToast(message: string, _isAlert: boolean): void {
+    this.toast.show(message, 2600);
   }
 }

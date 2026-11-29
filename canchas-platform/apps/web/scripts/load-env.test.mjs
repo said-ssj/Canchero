@@ -36,6 +36,13 @@ function run(extraEnv = {}) {
 test('local development may omit API_URL', () => {
   assert.equal(run().code, 0);
 });
+test('catalog preview is generated only for a local development API, never a cloud build', () => {
+  const base = { CANCHERO_LOCAL_CATALOG_PREVIEW: 'true', APP_ENVIRONMENT: 'development' };
+  assert.match(run(base).generated, /"localCatalogPreview": true/);
+  assert.match(run({ ...base, APP_ENVIRONMENT: 'production' }).generated, /"localCatalogPreview": false/);
+  assert.match(run({ ...base, API_URL: 'https://api.example.test/api' }).generated, /"localCatalogPreview": false/);
+  assert.match(run({ ...base, VERCEL: '1', API_URL: 'https://api.example.test/api' }).generated, /"localCatalogPreview": false/);
+});
 test('Vercel and Render require explicit API_URL', () => {
   for (const env of [{ VERCEL: '1' }, { RENDER: 'true' }]) {
     const result = run(env);
@@ -81,4 +88,19 @@ test('only public frontend Sentry settings enter the browser bundle', () => {
   assert.match(result.generated, /"sentryEnabled": true/);
   assert.match(result.generated, /public@ingest.example.test/);
   assert.doesNotMatch(result.generated, /PRIVATE_TEST_VALUE|PRIVATE_WEATHER_TEST|PRIVATE_BACKEND_TEST|PRIVATE_SESSION_SIGNING_TEST|PRIVATE_REALTIME_SIGNING_TEST/);
+});
+
+test('public contact and social links are sanitized and non-https social urls are discarded', () => {
+  const result = run({
+    PUBLIC_CONTACT_EMAIL: 'soporte@canchero.pe',
+    PUBLIC_CONTACT_WHATSAPP: '987654321',
+    PUBLIC_SOCIAL_INSTAGRAM: 'https://instagram.com/canchero.pe',
+    PUBLIC_SOCIAL_FACEBOOK: 'http://insecure.example.com/fb',
+    PUBLIC_SOCIAL_TIKTOK: 'javascript:alert(1)',
+  });
+  assert.equal(result.code, 0);
+  assert.match(result.generated, /"email": "soporte@canchero\.pe"/);
+  assert.match(result.generated, /"whatsapp": "51987654321"/);
+  assert.match(result.generated, /"instagram": "https:\/\/instagram\.com\/canchero\.pe"/);
+  assert.doesNotMatch(result.generated, /insecure\.example\.com|javascript:alert/);
 });

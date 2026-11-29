@@ -1,6 +1,12 @@
 import { supabaseConfiguration } from './environment.local';
 
+const publicContact = ((supabaseConfiguration as any).contact || {}) as Record<
+  string,
+  string | undefined
+>;
+
 export const environment = {
+  localCatalogPreview: (supabaseConfiguration as any).localCatalogPreview === true,
   sentryEnabled: (supabaseConfiguration as any).sentryEnabled === true,
   sentryDsn: (supabaseConfiguration as any).sentryFrontendDsn || '',
   appEnvironment: (supabaseConfiguration as any).appEnvironment || 'development',
@@ -12,9 +18,12 @@ export const environment = {
   googleMapsApiKey: (supabaseConfiguration as any).googleMapsApiKey || '',
   apiUrl: (supabaseConfiguration as any).apiUrl || 'http://localhost:8080/api',
   contact: {
-    email: 'hola@canchero.pe',
-    phone: '+51 987 654 321',
-    address: 'Av. Principal 123, Lima, Perú',
+    email: (publicContact['email'] || '').trim(),
+    whatsapp: (publicContact['whatsapp'] || '').trim(),
+    address: (publicContact['address'] || 'Lima, Perú').trim(),
+    instagram: (publicContact['instagram'] || '').trim(),
+    facebook: (publicContact['facebook'] || '').trim(),
+    tiktok: (publicContact['tiktok'] || '').trim(),
   },
   isDemoMode: false,
 };

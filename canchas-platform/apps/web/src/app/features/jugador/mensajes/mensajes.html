@@ -4,13 +4,26 @@
       <h1>Mensajes</h1>
       <p>Coordina tu próximo partido.</p>
     </div>
-    <a mat-stroked-button routerLink="/buscar">Buscar personas</a>
+    <div class="heading-actions">
+      <mat-slide-toggle
+        class="read-receipts-toggle"
+        [checked]="readReceiptsEnabled()"
+        [disabled]="savingPreferences()"
+        (change)="toggleReadReceipts($event.checked)"
+        matTooltip="Regla recíproca: si lo desactivas, no enviarás ni verás confirmaciones de lectura"
+      >
+        Confirmaciones de lectura
+      </mat-slide-toggle>
+      <a mat-stroked-button routerLink="/buscar">Buscar personas</a>
+    </div>
   </header>
+
   @if (error()) {
     <div class="feedback" role="alert">
       {{ error() }} <button mat-button (click)="refresh()">Reintentar</button>
     </div>
   }
+
   <section class="messenger" [class.chat-open]="selected()">
     <aside class="inbox" aria-label="Tus conversaciones">
       <div class="inbox-title">
@@ -25,7 +38,7 @@
           ><mat-label>Buscar en mis seguidos y chats</mat-label
           ><input matInput name="contact" [(ngModel)]="searchText" maxlength="80"
         /></mat-form-field>
-        <button class="icon-action" type="submit" aria-label="Buscar contactos">
+        <button mat-icon-button class="icon-action" type="submit" aria-label="Buscar contactos">
           <span class="material-symbols-outlined">search</span>
         </button>
       </form>
@@ -89,10 +102,12 @@
         }
       }
     </aside>
+
     <section class="chat" aria-label="Conversación">
       @if (conversation(); as c) {
         <header class="chat-heading">
           <button
+            mat-icon-button
             class="icon-action mobile-back"
             type="button"
             (click)="back()"
@@ -114,6 +129,8 @@
           <div class="chat-actions">
             @if (!c.restrictedProfile || c.blockedByMe) {
               <button
+                mat-icon-button
+                type="button"
                 class="icon-action"
                 [matMenuTriggerFor]="chatMenu"
                 aria-label="Opciones de conversación"
@@ -128,6 +145,7 @@
             }
           </div>
         </header>
+
         @if (c.incomingRequest) {
           <section class="request-notice" aria-label="Solicitud de mensaje">
             <p>
@@ -144,11 +162,13 @@
             </div>
           </section>
         }
+
         @if (c.outgoingRequest) {
           <p class="notice">
             Puedes enviar un solo mensaje hasta que esta persona acepte siguiéndote.
           </p>
         }
+
         <div
           #history
           class="history"
@@ -163,21 +183,137 @@
               {{ loadingOlder() ? 'Cargando…' : 'Mensajes anteriores' }}
             </button>
           }
+
           @for (m of messages(); track m.id) {
-            <article class="bubble" [class.mine]="m.authorId === auth.user()?.id">
-              <p>{{ m.text }}</p>
-              <time [attr.datetime]="m.createdAt">{{ m.createdAt | date: 'd MMM, HH:mm' }}</time>
+            <article
+              class="bubble"
+              [class.mine]="m.authorId === auth.user()?.id"
+              [class.deleted-bubble]="m.deletedForEveryone"
+              [attr.data-message-id]="m.id"
+              [attr.data-incoming-message-id]="
+                m.authorId !== auth.user()?.id && !m.id.startsWith('tmp-') ? m.id : null
+              "
+            >
+              <div class="bubble-top">
+                @if (m.deletedForEveryone) {
+                  <p class="deleted-text">
+                    <mat-icon aria-hidden="true">block</mat-icon>
+                    Mensaje eliminado
+                  </p>
+                } @else {
+                  <div class="bubble-content">
+                    @if ((m.attachments?.length ?? 0) > 0) {
+                      <div class="bubble-attachments">
+                        @for (att of m.attachments; track att.id) {
+                          @if (isImageAttachment(att)) {
+                            <div class="att-image-card">
+                              @if (attachmentUrls()[att.id]; as imgUrl) {
+                                <img
+                                  [src]="imgUrl"
+                                  [alt]="'Imagen adjunta (' + att.extension + ')'"
+                                  loading="lazy"
+                                  class="att-image"
+                                />
+                              } @else {
+                                <div class="att-doc-chip">
+                                  <mat-icon aria-hidden="true">image</mat-icon>
+                                  <span>Imagen {{ att.extension.toUpperCase() }}</span>
+                                  <span>{{ formatBytes(att.sizeBytes) }}</span>
+                                </div>
+                              }
+                              <button
+                                mat-button
+                                type="button"
+                                class="att-download-btn"
+                                (click)="downloadAttachment(att.id)"
+                              >
+                                <mat-icon aria-hidden="true">download</mat-icon>
+                                Descargar ({{ formatBytes(att.sizeBytes) }})
+                              </button>
+                            </div>
+                          } @else {
+                            <button
+                              mat-stroked-button
+                              type="button"
+                              class="att-doc-btn"
+                              (click)="downloadAttachment(att.id)"
+                            >
+                              <mat-icon aria-hidden="true">description</mat-icon>
+                              <span
+                                >{{ att.extension.toUpperCase() }} ·
+                                {{ formatBytes(att.sizeBytes) }}</span
+                              >
+                              <mat-icon aria-hidden="true">download</mat-icon>
+                            </button>
+                          }
+                        }
+                      </div>
+                    }
+                    @if (m.text) {
+                      <p>{{ m.text }}</p>
+                    }
+                  </div>
+                }
+
+                @if (!m.id.startsWith('tmp-')) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="msg-menu-btn"
+                    [matMenuTriggerFor]="msgMenu"
+                    aria-label="Opciones del mensaje"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                  <mat-menu #msgMenu="matMenu">
+                    <button mat-menu-item type="button" (click)="openMessageInfo(m)">
+                      <mat-icon>info</mat-icon>
+                      <span>Info del mensaje</span>
+                    </button>
+                    @if (canShowDeleteForEveryone(m)) {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        (click)="promptDeleteMessage(m, 'everyone')"
+                      >
+                        <mat-icon>delete_forever</mat-icon>
+                        <span>Eliminar para todos</span>
+                      </button>
+                    }
+                    <button mat-menu-item type="button" (click)="promptDeleteMessage(m, 'me')">
+                      <mat-icon>delete_outline</mat-icon>
+                      <span>Eliminar para mí</span>
+                    </button>
+                  </mat-menu>
+                }
+              </div>
+
+              <div class="bubble-meta">
+                <time [attr.datetime]="m.createdAt">{{ m.createdAt | date: 'd MMM, HH:mm' }}</time>
+                @if (m.authorId === auth.user()?.id) {
+                  <span
+                    class="msg-status"
+                    [class.is-seen]="m.status === 'visto'"
+                    [attr.aria-label]="statusLabel(m)"
+                    [matTooltip]="statusLabel(m)"
+                  >
+                    <mat-icon aria-hidden="true">{{ statusIcon(m) }}</mat-icon>
+                  </span>
+                }
+              </div>
             </article>
           } @empty {
             <p class="empty">Escribe el primer mensaje.</p>
           }
         </div>
+
         @if (actionError()) {
           <p class="feedback" role="alert">{{ actionError() }}</p>
         }
         @if (notice()) {
           <p class="notice" role="status">{{ notice() }}</p>
         }
+
         @if (!c.canSend) {
           <p class="notice">
             {{
@@ -193,7 +329,72 @@
             }}
           </p>
         }
+
+        @if (pendingUploads().length > 0) {
+          <div class="pending-uploads" aria-label="Archivos adjuntos pendientes">
+            @for (upload of pendingUploads(); track upload.id) {
+              <div class="pending-upload-item">
+                @if (upload.previewUrl) {
+                  <img [src]="upload.previewUrl" [alt]="upload.file.name" class="pending-thumb" />
+                } @else {
+                  <span class="pending-doc-icon" aria-hidden="true">
+                    <mat-icon>description</mat-icon>
+                  </span>
+                }
+
+                <div class="pending-meta">
+                  <div class="pending-name-row">
+                    <strong>{{ upload.file.name }}</strong>
+                    <span>{{ formatBytes(upload.file.size) }}</span>
+                  </div>
+                  <div class="pending-status" role="status">
+                    {{ uploadStateLabel(upload) }}
+                  </div>
+                  @if (upload.status() === 'uploading' || upload.status() === 'scanning') {
+                    <mat-progress-bar
+                      [mode]="upload.status() === 'scanning' ? 'indeterminate' : 'determinate'"
+                      [value]="upload.progress()"
+                    ></mat-progress-bar>
+                  }
+                </div>
+
+                <button
+                  mat-icon-button
+                  type="button"
+                  (click)="removePendingUpload(upload)"
+                  [attr.aria-label]="
+                    upload.status() === 'uploading' || upload.status() === 'scanning'
+                      ? 'Cancelar subida de ' + upload.file.name
+                      : 'Quitar ' + upload.file.name
+                  "
+                  matTooltip="Cancelar / Quitar"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+            }
+          </div>
+        }
+
         <form class="composer" (ngSubmit)="send()">
+          <input
+            #chatFileInput
+            type="file"
+            multiple
+            hidden
+            accept=".jpg,.jpeg,.png,.webp,.pdf,.docx"
+            (change)="onFilesSelected($event)"
+          />
+          <button
+            mat-icon-button
+            type="button"
+            [disabled]="!c.canSend || pendingUploads().length >= maxChatAttachments"
+            (click)="chatFileInput.click()"
+            aria-label="Adjuntar archivo seguro"
+            matTooltip="Adjuntar JPG, PNG, WebP, PDF o DOCX (máx. 5)"
+          >
+            <mat-icon>attach_file</mat-icon>
+          </button>
           <app-emoji-button [target]="messageInput" [disabled]="!c.canSend || sending()" />
           <mat-form-field appearance="outline" subscriptSizing="dynamic"
             ><mat-label>Escribe un mensaje</mat-label>
@@ -211,7 +412,12 @@
           <button
             mat-flat-button
             type="submit"
-            [disabled]="!draft.trim() || sending() || !c.canSend"
+            [disabled]="
+              (!draft.trim() && readyAttachmentIds().length === 0) ||
+              sending() ||
+              anyUploadBusy() ||
+              !c.canSend
+            "
           >
             {{ sending() ? 'Enviando…' : 'Enviar' }}
           </button>

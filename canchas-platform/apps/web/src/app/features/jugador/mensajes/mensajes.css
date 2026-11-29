@@ -14,8 +14,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 18px;
+}
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.read-receipts-toggle {
+  font-size: 13px;
 }
 h1 {
   font-size: 26px;
@@ -43,8 +53,10 @@ h3 {
 }
 .inbox {
   min-width: 0;
+  max-width: 100%;
   border-right: 1px solid var(--color-border);
   overflow-y: auto;
+  overflow-x: hidden;
 }
 .inbox-title {
   padding: 16px;
@@ -57,14 +69,32 @@ h3 {
   color: var(--color-ink-600);
 }
 .contact-search {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  min-width: 0;
   gap: 10px;
   align-items: center;
   padding: 12px;
 }
 .contact-search mat-form-field {
   min-width: 0;
-  flex: 1;
+  width: 100%;
+  max-width: 100%;
+}
+.contact-search
+  :is(.mat-mdc-form-field-infix, .mat-mdc-form-field-flex, .mat-mdc-text-field-wrapper) {
+  min-width: 0;
+  width: 100%;
+}
+.conversation-row {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.inbox .empty {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .contacts-label {
   padding: 12px;
@@ -217,8 +247,160 @@ h3 {
 .bubble time {
   font-size: 10px;
   color: var(--color-ink-600);
-  display: block;
-  text-align: right;
+}
+.bubble-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+.bubble-content {
+  flex: 1;
+  min-width: 0;
+}
+.msg-menu-btn {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  line-height: 28px !important;
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+.msg-menu-btn:hover,
+.msg-menu-btn:focus-visible {
+  opacity: 1;
+}
+.bubble-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 2px;
+}
+.msg-status {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-ink-600);
+}
+.msg-status mat-icon {
+  font-size: 15px;
+  width: 15px;
+  height: 15px;
+}
+.msg-status.is-seen {
+  color: var(--color-brand-green);
+}
+.deleted-bubble {
+  opacity: 0.82;
+}
+.deleted-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-style: italic;
+  color: var(--color-ink-600);
+  margin: 0 !important;
+}
+.deleted-text mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+.bubble-attachments {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.att-image-card {
+  display: grid;
+  gap: 4px;
+}
+.att-image {
+  max-width: 240px;
+  max-height: 220px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+}
+.att-doc-btn {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.att-doc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-ink-600);
+}
+.pending-uploads {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-muted, var(--color-surface));
+  max-height: 170px;
+  overflow-y: auto;
+}
+.pending-upload-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.pending-thumb {
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.pending-doc-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: var(--color-brand-green-light);
+  color: var(--color-brand-green-dark);
+  flex-shrink: 0;
+}
+.pending-meta {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.pending-name-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.pending-name-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pending-status {
+  font-size: 11px;
+  color: var(--color-ink-600);
+}
+:host-context(.dark-theme) .pending-uploads,
+:host-context(.dark-theme) .pending-upload-item {
+  background: #1f1f1f;
+  border-color: #303030;
+}
+:host-context(.dark-theme) .msg-status.is-seen {
+  color: #6ee787;
+}
+:host-context(.dark-theme) .deleted-text,
+:host-context(.dark-theme) .pending-status {
+  color: #cbd5e1;
 }
 .composer {
   display: flex;

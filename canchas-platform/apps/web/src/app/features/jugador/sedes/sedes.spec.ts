@@ -1,7 +1,13 @@
 import { VenuePreferences } from '@core/services/venue-preferences.service';
+import {
+  ALL_ALERT_TYPES,
+  VenueAlertsService,
+  type VenueSubscription,
+} from '@core/services/venue-alerts.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { Sedes } from './sedes';
 import { DatabaseService } from '@core/supabase/database.service';
@@ -71,11 +77,14 @@ describe('Sedes Component - Fase 7: Diseño y Verificación Integral', () => {
     },
   ];
 
+  const queryParams$ = new BehaviorSubject(convertToParamMap({}));
+
   const mockDatabaseService = {
     catalogLoading: catalogLoadingSignal,
     catalogError: catalogErrorSignal,
     refreshCatalogo: vi.fn(),
     getVenuesPublicos: vi.fn(() => mockVenues),
+    fetchAvailableVenueIds: vi.fn(async () => new Set(['venue-10', 'venue-20'])),
   };
 
   const mockMapsService = {
@@ -84,11 +93,44 @@ describe('Sedes Component - Fase 7: Diseño y Verificación Integral', () => {
     ),
   };
 
+  const mockSubscriptions = signal(new Map<string, VenueSubscription>());
+  const mockVenueAlerts = {
+    subscriptions: mockSubscriptions,
+    busyVenues: signal(new Set<string>()),
+    isVenueSubscribed: (id: string | number) => {
+      const sub = mockSubscriptions().get(String(id));
+      return !!sub && sub.activa && sub.tipos.length > 0;
+    },
+    subscriptionFor: (id: string | number) => mockSubscriptions().get(String(id)),
+    isVenueBusy: () => false,
+    requireLoginOrRedirect: vi.fn(() => true),
+    toggleVenueBell: vi.fn(async (venue: { id: string; nombre: string }) => {
+      const cur = mockSubscriptions().get(venue.id);
+      const nextActive = !(cur?.activa ?? false);
+      const next = new Map(mockSubscriptions());
+      next.set(venue.id, {
+        id: `sub-${venue.id}`,
+        sedeId: Number(venue.id) || 10,
+        sedeNombre: venue.nombre,
+        distrito: '',
+        ciudad: '',
+        tipos: [...ALL_ALERT_TYPES],
+        canal: 'in_app',
+        activa: nextActive,
+      });
+      mockSubscriptions.set(next);
+      return nextActive ? 'activated' : 'deactivated';
+    }),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockSubscriptions.set(new Map());
+    queryParams$.next(convertToParamMap({}));
     catalogLoadingSignal.set(false);
     catalogErrorSignal.set(false);
     mockDatabaseService.getVenuesPublicos.mockReturnValue(mockVenues);
+    mockDatabaseService.fetchAvailableVenueIds.mockResolvedValue(new Set(['venue-10', 'venue-20']));
 
     await TestBed.configureTestingModule({
       imports: [Sedes],
@@ -125,8 +167,16 @@ describe('Sedes Component - Fase 7: Diseño y Verificación Integral', () => {
           },
         },
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: queryParams$.asObservable(),
+            snapshot: { queryParamMap: queryParams$.value },
+          },
+        },
         { provide: DatabaseService, useValue: mockDatabaseService },
         { provide: MapsService, useValue: mockMapsService },
+        { provide: VenueAlertsService, useValue: mockVenueAlerts },
         CourtFilterService,
       ],
     }).compileComponents();
@@ -147,7 +197,26 @@ describe('Sedes Component - Fase 7: Diseño y Verificación Integral', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[aria-busy="true"]')).toBeTruthy();
     expect(element.querySelectorAll('.public-venue.venue-skeleton')).toHaveLength(3);
+    expect(element.querySelectorAll('.venue-skeleton.is-list')).toHaveLength(3);
+    expect(element.querySelector('.catalog-loading-status')?.textContent).toContain(
+      'Cargando sedes',
+    );
+    expect(element.querySelector('mat-spinner')).toBeNull();
     expect(element.textContent).not.toContain('No encontramos sedes');
+  });
+
+  it('distingue un catálogo vacío verificado de un error de conexión y permite recuperar la carga', () => {
+    mockDatabaseService.getVenuesPublicos.mockReturnValue([]);
+    catalogErrorSignal.set(true);
+    createComponent();
+    expect(fixture.nativeElement.querySelector('.catalog-error[role="alert"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.results-empty')).toBeNull();
+    fixture.nativeElement.querySelector('.catalog-error button').click();
+    expect(mockDatabaseService.refreshCatalogo).toHaveBeenCalledOnce();
+    catalogErrorSignal.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Aún no hay sedes verificadas publicadas');
+    expect(fixture.nativeElement.querySelector('.catalog-error')).toBeNull();
   });
 
   it('muestra opciones reales de Ica y exige que los filtros coincidan en una sola cancha', () => {
@@ -265,17 +334,24 @@ describe('Sedes Component - Fase 7: Diseño y Verificación Integral', () => {
     expect(component['countFav']()).toBe(2);
   });
 
-  it('Caso 6: La campana permanece deshabilitada sin cambiar preferencias', () => {
+  it('Caso 6: La campana por sede está habilitada, actualiza optimísticamente aria-pressed y llama toggleVenueBell', async () => {
     createComponent();
 
-    const alertButtons = fixture.nativeElement.querySelectorAll('.alert-btn');
+    const alertButtons = fixture.nativeElement.querySelectorAll(
+      '.alert-btn',
+    ) as NodeListOf<HTMLButtonElement>;
     expect(alertButtons.length).toBeGreaterThan(0);
-    for (const btn of Array.from(alertButtons)) {
-      expect((btn as HTMLButtonElement).disabled).toBe(true);
-      expect((btn as HTMLButtonElement).title).toContain('próximamente');
-      (btn as HTMLButtonElement).click();
-      expect((btn as HTMLButtonElement).hasAttribute('aria-pressed')).toBe(false);
-    }
+    const firstBtn = alertButtons[0];
+    expect(firstBtn.disabled).toBe(false);
+    expect(firstBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(firstBtn.getAttribute('aria-label')).toContain('Activar campanita');
+
+    firstBtn.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(mockVenueAlerts.toggleVenueBell).toHaveBeenCalledOnce();
+    expect(firstBtn.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('Caso 7: Fallback de imagen previene imágenes rotas ante fotos faltantes o errores de carga', () => {
@@ -310,7 +386,7 @@ describe('Sedes Component - Fase 7: Diseño y Verificación Integral', () => {
       component['hasVenueCoordinates']({ ...mockVenues[0], latitud: 100, longitud: -75 }),
     ).toBe(false);
     const route = fixture.nativeElement.querySelector(
-      '.venue-body button[title="La sede no tiene una ubicación registrada"]',
+      '.venue-body button[aria-label="La sede no tiene una ubicación registrada"]',
     ) as HTMLButtonElement;
     expect(route.disabled).toBe(true);
   });
@@ -331,5 +407,49 @@ describe('Sedes Component - Fase 7: Diseño y Verificación Integral', () => {
 
     expect(component['filteredVenues']().length).toBe(2);
     expect(component['busqueda']()).toBe('');
+  });
+
+  it('hidrata filtros de distrito, deporte, fecha y hora desde queryParams y filtra por disponibilidad real', async () => {
+    mockDatabaseService.fetchAvailableVenueIds.mockResolvedValue(new Set(['venue-10']));
+    queryParams$.next(
+      convertToParamMap({
+        distrito: 'Los Olivos',
+        deporte: 'Fútbol 7',
+        fecha: '2026-11-26',
+        hora: '19:00',
+      }),
+    );
+    createComponent();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+
+    expect(component['distrito']()).toBe('Los Olivos');
+    expect(component['courtFilters'].formato()).toBe('f7');
+    expect(component['fecha']()).toBe('2026-11-26');
+    expect(component['hora']()).toBe('19:00');
+    expect(mockDatabaseService.fetchAvailableVenueIds).toHaveBeenCalledWith('2026-11-26', '19:00');
+    expect(component['filteredVenues']().map((v) => v.id)).toEqual(['venue-10']);
+  });
+
+  it('permite cambiar a vista Mapa y filtrar por parámetro zona en la URL', async () => {
+    queryParams$.next(convertToParamMap({ zona: 'lima-norte', vista: 'mapa' }));
+    createComponent();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component['layoutMode']()).toBe('map');
+    expect(component['filteredVenues']().map((v) => v.id)).toEqual(['venue-10']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-venues-explorer-map'),
+    ).toBeTruthy();
+  });
+
+  it('muestra chip removible de zona al filtrar por lima-norte', async () => {
+    queryParams$.next(convertToParamMap({ zona: 'lima-norte' }));
+    createComponent();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Zona: Lima Norte');
   });
 });

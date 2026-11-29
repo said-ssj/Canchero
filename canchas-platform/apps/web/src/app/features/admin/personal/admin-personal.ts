@@ -1,6 +1,11 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTableModule } from '@angular/material/table';
 import { AuthService } from '@core/auth/auth.service';
 import { StaffAssignment, StaffRole, StaffService } from '@core/services/staff.service';
 import { AdminContext } from '../admin-context.service';
@@ -19,11 +24,20 @@ const ROLES: { value: StaffRole; label: string; desc: string }[] = [
 @Component({
   standalone: true,
   selector: 'app-admin-personal',
-  imports: [FormsModule, MatButtonModule],
+  imports: [
+    FormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatProgressSpinnerModule,
+    MatSelectModule,
+    MatTableModule,
+  ],
   templateUrl: './admin-personal.html',
   styleUrl: './admin-personal.css',
 })
 export class AdminPersonal {
+  protected readonly displayedColumns = ['persona', 'rol', 'permisos', 'acciones'];
   protected readonly context = inject(AdminContext);
   private readonly auth = inject(AuthService);
   private readonly staff = inject(StaffService);

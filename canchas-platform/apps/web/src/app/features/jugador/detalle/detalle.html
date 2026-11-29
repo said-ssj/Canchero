@@ -45,46 +45,55 @@
             >star</span
           >
         </button>
+        <app-venue-alert-bell
+          [venueId]="v.id"
+          [venueName]="v.nombre"
+          [distrito]="v.distrito"
+          [ciudad]="v.ciudad"
+          [sports]="venueSports()"
+          variant="toolbar"
+        />
         <button
-          class="btn icon-only"
+          mat-stroked-button
+          class="btn outline availability-watch-btn"
           type="button"
-          title="Preferencia local de avisos; todavía no se envían notificaciones"
-          aria-label="Preferencia local de avisos"
-          [attr.aria-pressed]="notificaciones()"
-          (click)="handleNotificationClick()"
+          (click)="openAvailabilityAlertDialog()"
         >
-          <span
-            class="material-symbols-outlined"
-            [class.fill-1]="notificaciones()"
-            aria-hidden="true"
-            >notifications</span
-          >
+          <mat-icon aria-hidden="true">notifications_active</mat-icon>
+          Avísame si se libera
         </button>
         <button
+          mat-icon-button
           class="btn icon-only"
           type="button"
           [disabled]="!v.canchas.length"
-          title="Reportar problema"
+          matTooltip="Reportar problema"
           aria-label="Reportar incidencia en cancha"
           (click)="abrirModalReporteDesdeSede()"
         >
           <span class="material-symbols-outlined" aria-hidden="true">report_problem</span>
         </button>
         <button
+          mat-icon-button
           class="btn icon-only"
           type="button"
-          title="Compartir sede"
+          matTooltip="Compartir sede"
           aria-label="Compartir sede"
           (click)="compartirSede(v)"
         >
           <span class="material-symbols-outlined" aria-hidden="true">share</span>
         </button>
-        <a class="btn primary" [href]="'/sedes/' + v.id + '#canchas'"
+        <a mat-flat-button class="btn primary" [href]="'/sedes/' + v.id + '#canchas'"
           ><span class="material-symbols-outlined" aria-hidden="true">sports_soccer</span>Ver
           canchas</a
         >
         @if (whatsappUrl(); as whatsapp) {
-          <a class="btn outline" [href]="whatsapp" target="_blank" rel="noopener noreferrer"
+          <a
+            mat-stroked-button
+            class="btn outline"
+            [href]="whatsapp"
+            target="_blank"
+            rel="noopener noreferrer"
             ><span class="material-symbols-outlined" aria-hidden="true">chat</span>WhatsApp</a
           >
         }
@@ -280,10 +289,11 @@
                       Elegir horario
                     </button>
                     <button
+                      mat-icon-button
                       type="button"
                       class="btn icon-only"
                       (click)="abrirModalReporte(cancha)"
-                      title="Reportar problema en esta cancha"
+                      matTooltip="Reportar problema en esta cancha"
                       aria-label="Reportar problema en esta cancha"
                     >
                       <span class="material-symbols-outlined" aria-hidden="true"
@@ -291,10 +301,11 @@
                       >
                     </button>
                     <button
+                      mat-icon-button
                       type="button"
                       class="btn icon-only"
                       (click)="compartirCancha(cancha, v)"
-                      title="Compartir cancha"
+                      matTooltip="Compartir cancha"
                       aria-label="Compartir cancha"
                     >
                       <span class="material-symbols-outlined" aria-hidden="true">share</span>
@@ -339,6 +350,14 @@
             }
           </div>
 
+          <p class="verified-reviews-note">
+            <span class="material-symbols-outlined icon-16" aria-hidden="true">verified</span>
+            <span>
+              <strong>Reseñas verificadas:</strong> solo puede calificar quien reservó y jugó en
+              esta sede.
+            </span>
+          </p>
+
           @if (reviewsLoading()) {
             <div role="status" aria-busy="true" style="margin-top: 12px">
               <mat-progress-bar mode="indeterminate" color="primary"></mat-progress-bar>
@@ -372,7 +391,20 @@
               @for (review of reviews(); track review.id) {
                 <article class="card" style="padding: 16px">
                   <div class="row spread">
-                    <strong>{{ review.author }}</strong>
+                    <div class="review-author-group">
+                      <strong>{{ review.author }}</strong>
+                      @if (review.verificada) {
+                        <span class="review-verified-pill">
+                          <span class="material-symbols-outlined icon-14" aria-hidden="true"
+                            >verified</span
+                          >
+                          Jugó en esta sede
+                        </span>
+                      }
+                      @if (review.courtName) {
+                        <span class="review-court-tag">{{ review.courtName }}</span>
+                      }
+                    </div>
                     <span style="color: var(--orange); font-weight: 600"
                       ><span class="material-symbols-outlined icon-16" aria-hidden="true">star</span
                       >{{ review.rating }}</span
@@ -812,10 +844,6 @@
         </div>
       </div>
     }
-
-    <div class="toast-popup" [class.show]="toastVisible()">
-      <span>{{ toastText() }}</span>
-    </div>
   </main>
 } @else {
   <main class="container" style="text-align: center; padding: 4rem 1rem">

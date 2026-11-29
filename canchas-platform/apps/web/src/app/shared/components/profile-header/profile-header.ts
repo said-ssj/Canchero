@@ -1,8 +1,10 @@
 import { Component, input, output, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 
 /** Shared identity frame; business and personal data remain in their own services. */
 @Component({
   selector: 'app-profile-header',
+  imports: [MatButtonModule],
   template: `
     <section class="profile-hero" aria-labelledby="profile-title">
       <div class="profile-cover">
@@ -33,6 +35,7 @@ import { Component, input, output, signal } from '@angular/core';
               }
               @if (editableAvatar()) {
                 <button
+                  mat-button
                   type="button"
                   class="avatar-change"
                   (click)="avatarEdit.emit()"

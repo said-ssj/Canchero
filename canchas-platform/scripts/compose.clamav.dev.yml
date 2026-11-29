@@ -1,0 +1,16 @@
+# Uso: docker compose -f scripts/compose.clamav.dev.yml up -d
+# Servicio local, accesible únicamente desde esta laptop.
+services:
+  clamav:
+    image: clamav/clamav@sha256:85f35b3eee903dbd96c5ca250c5aa13d230d97987c0f876f7d46f001f9414239
+    container_name: canchero-clamav-local
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 3g
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - signatures:/var/lib/clamav
+volumes:
+  signatures:
+    name: canchero_clamav_signatures

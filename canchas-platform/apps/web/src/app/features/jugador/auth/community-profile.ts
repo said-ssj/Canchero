@@ -13,23 +13,39 @@ import {
   CommunityProfileService,
   CommunityProfile as Profile,
   CommunityPost,
+  CommunityPostAttachmentInput,
   CommunityReview,
   MutualFollower,
 } from '@core/services/community-profile.service';
+import {
+  MAX_FILES_BY_CONTEXT,
+  SecureFileService,
+  type SecureUploadHandle,
+} from '@core/services/secure-file.service';
 import { ProfileHeader } from '@shared/components/profile-header/profile-header';
 import { NotificationPreferences } from '@shared/components/notification-preferences/notification-preferences';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDividerModule } from '@angular/material/divider';
 import { EmojiButton } from '@shared/components/emoji-button/emoji-button';
+
+export interface PostDraftAttachment {
+  key: string;
+  fileName: string;
+  extension: string;
+  sizeBytes: number;
+  isImage: boolean;
+  previewUrl: string | null;
+  altText: string;
+  handle?: SecureUploadHandle;
+  existingFileId?: string;
+}
 
 @Component({
   selector: 'app-community-profile',
@@ -40,13 +56,11 @@ import { EmojiButton } from '@shared/components/emoji-button/emoji-button';
     NotificationPreferences,
     MatFormFieldModule,
     MatInputModule,
-    MatIconModule,
     MatButtonModule,
-    MatProgressSpinnerModule,
     MatProgressBarModule,
+    MatProgressSpinnerModule,
     MatMenuModule,
     MatTooltipModule,
-    MatChipsModule,
     MatSnackBarModule,
     MatDividerModule,
     EmojiButton,
@@ -66,8 +80,10 @@ export class CommunityProfilePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly chat = inject(ChatService);
+  protected readonly secureFiles = inject(SecureFileService, { optional: true });
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
+  protected readonly maxPostAttachments = MAX_FILES_BY_CONTEXT.COMMUNITY_POST;
   protected draftAvatar: string | null = null;
   protected photoChanged = false;
 
@@ -120,6 +136,29 @@ export class CommunityProfilePage {
   protected readonly previewRole = signal<'self' | 'visitor'>('self');
   protected readonly settingsOpen = signal(false);
   protected readonly draftPhotos = signal<string[]>([]);
+  protected readonly draftAttachments = signal<PostDraftAttachment[]>([]);
+  protected readonly editingPostId = signal<string | null>(null);
+  protected readonly editingPostText = signal<string>('');
+  protected readonly editingPostAttachments = signal<PostDraftAttachment[]>([]);
+  protected readonly editPostBusy = signal<boolean>(false);
+  protected readonly totalDraftAttachmentCount = computed(
+    () => this.draftPhotos().length + this.draftAttachments().length,
+  );
+  protected readonly hasUploadingDrafts = computed(() =>
+    this.draftAttachments().some((d) => {
+      const st = d.handle?.status();
+      return st === 'validating' || st === 'uploading' || st === 'scanning';
+    }),
+  );
+  protected readonly cleanDraftAttachmentCount = computed(
+    () => this.draftAttachments().filter((d) => d.handle?.status() === 'clean').length,
+  );
+  protected readonly hasUploadingEditAttachments = computed(() =>
+    this.editingPostAttachments().some((d) => {
+      const st = d.handle?.status();
+      return st === 'validating' || st === 'uploading' || st === 'scanning';
+    }),
+  );
   protected readonly following = signal<boolean | null>(null);
   protected readonly mutualFollowers = signal<MutualFollower[]>([]);
   protected readonly relationshipBusy = signal(false);
@@ -146,7 +185,11 @@ export class CommunityProfilePage {
     this.previewRole.set(this.previewRole() === 'self' ? 'visitor' : 'self');
     this.settingsOpen.set(false);
     this.editingInfo.set(false);
-    this.shareToast.set(this.previewRole() === 'self' ? 'Vista propia' : 'Vista de visitante');
+    this.snackBar.open(
+      this.previewRole() === 'self' ? 'Vista propia' : 'Vista de visitante',
+      'Cerrar',
+      { duration: 2500 },
+    );
   }
 
   protected readonly ownerRating = computed<number>(() => {
@@ -805,8 +848,7 @@ export class CommunityProfilePage {
       this.openAuthPrompt('comentar publicaciones');
       return;
     }
-    this.shareToast.set('Comentarios disponibles próximamente.');
-    setTimeout(() => this.shareToast.set(''), 3000);
+    this.snackBar.open('Comentarios disponibles próximamente.', 'Cerrar', { duration: 3000 });
   }
 
   protected compartirPost(post: CommunityPost): void {
@@ -818,8 +860,11 @@ export class CommunityProfilePage {
       this.openAuthPrompt('escribir una reseña');
       return;
     }
-    this.shareToast.set('Solo jugadores con reserva confirmada en esta sede pueden reseñar.');
-    setTimeout(() => this.shareToast.set(''), 3500);
+    this.snackBar.open(
+      'Solo jugadores con reserva confirmada en esta sede pueden reseñar.',
+      'Cerrar',
+      { duration: 3500 },
+    );
   }
 
   /* ================= MENÚ ⋯ Y MODERACIÓN ================= */
@@ -957,27 +1002,328 @@ export class CommunityProfilePage {
     }
   }
 
+  protected async selectPostAttachments(
+    input: HTMLInputElement,
+    target: 'composer' | 'edit' = 'composer',
+    post?: CommunityPost,
+  ): Promise<void> {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length || !this.isSelf() || !this.secureFiles) return;
+
+    this.actionError.set('');
+    const currentList =
+      target === 'composer' ? this.draftAttachments() : this.editingPostAttachments();
+    const legacyCount =
+      target === 'composer' ? this.draftPhotos().length : (post?.photos?.length ?? 0);
+    let remaining = this.maxPostAttachments - legacyCount - currentList.length;
+
+    if (remaining <= 0) {
+      this.actionError.set(
+        `Solo puedes adjuntar hasta ${this.maxPostAttachments} archivos por publicación.`,
+      );
+      return;
+    }
+
+    for (const rawFile of files) {
+      if (remaining <= 0) {
+        this.actionError.set(
+          `Se alcanzó el máximo de ${this.maxPostAttachments} adjuntos por publicación.`,
+        );
+        break;
+      }
+      const check = this.secureFiles.validateClientFile(rawFile);
+      if (!check.valid) {
+        this.actionError.set(check.error ?? 'Archivo no permitido.');
+        continue;
+      }
+      remaining -= 1;
+
+      const fileToUpload = check.isImage ? await this.maybeConvertToWebp(rawFile) : rawFile;
+      const ext = fileToUpload.name.split('.').pop()?.toLowerCase() || check.extension || 'bin';
+      const handle = this.secureFiles.uploadFile(fileToUpload, {
+        context: 'COMMUNITY_POST',
+        resourceId: target === 'edit' && post ? post.id : undefined,
+        preferDirectPresigned: true,
+      });
+
+      const entry: PostDraftAttachment = {
+        key: handle.id,
+        fileName: rawFile.name,
+        extension: ext,
+        sizeBytes: fileToUpload.size,
+        isImage: check.isImage,
+        previewUrl: handle.previewUrl,
+        altText: '',
+        handle,
+      };
+
+      if (target === 'composer') {
+        this.draftAttachments.update((prev) => [...prev, entry]);
+      } else {
+        this.editingPostAttachments.update((prev) => [...prev, entry]);
+      }
+
+      void handle.done.then((meta) => {
+        if (!meta && (handle.status() === 'rejected' || handle.status() === 'error')) {
+          this.actionError.set(
+            handle.error() ?? `No se pudo validar "${rawFile.name}" en el servidor.`,
+          );
+        }
+      });
+    }
+  }
+
+  protected updateAttachmentAltText(
+    key: string,
+    altText: string,
+    target: 'composer' | 'edit' = 'composer',
+  ): void {
+    const clean = altText.slice(0, 200);
+    const updater = (list: PostDraftAttachment[]) =>
+      list.map((item) => (item.key === key ? { ...item, altText: clean } : item));
+    if (target === 'composer') {
+      this.draftAttachments.update(updater);
+    } else {
+      this.editingPostAttachments.update(updater);
+    }
+  }
+
+  protected async removeDraftAttachment(
+    key: string,
+    target: 'composer' | 'edit' = 'composer',
+  ): Promise<void> {
+    const listSignal = target === 'composer' ? this.draftAttachments : this.editingPostAttachments;
+    const item = listSignal().find((entry) => entry.key === key);
+    if (!item) return;
+
+    listSignal.update((prev) => prev.filter((entry) => entry.key !== key));
+
+    if (item.handle) {
+      const st = item.handle.status();
+      if (st === 'validating' || st === 'uploading' || st === 'scanning') {
+        await item.handle.cancel();
+      } else {
+        const uploadedId = item.handle.result()?.id;
+        if (uploadedId && this.secureFiles) {
+          try {
+            await firstValueFrom(
+              this.secureFiles.deleteFile(uploadedId, 'Adjunto retirado del borrador'),
+            );
+          } catch {
+            // Best effort cleanup for removed draft uploads
+          }
+        }
+      }
+      item.handle.disposePreview();
+    } else if (item.previewUrl) {
+      this.secureFiles?.revokePreviewUrl(item.previewUrl);
+    }
+  }
+
+  protected async clearComposerDraftAttachments(deleteRemoteFiles = true): Promise<void> {
+    const current = this.draftAttachments();
+    this.draftAttachments.set([]);
+    for (const item of current) {
+      if (item.handle) {
+        const st = item.handle.status();
+        if (st === 'validating' || st === 'uploading' || st === 'scanning') {
+          await item.handle.cancel();
+        } else if (deleteRemoteFiles && item.handle.result()?.id && this.secureFiles) {
+          try {
+            await firstValueFrom(
+              this.secureFiles.deleteFile(item.handle.result()!.id, 'Borrador descartado'),
+            );
+          } catch {
+            // Best effort cleanup
+          }
+        }
+        item.handle.disposePreview();
+      }
+    }
+  }
+
+  private async maybeConvertToWebp(file: File): Promise<File> {
+    if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
+      return file;
+    }
+    if (typeof document === 'undefined' || typeof Image === 'undefined') {
+      return file;
+    }
+    const url = this.secureFiles?.createPreviewUrl(file);
+    if (!url) return file;
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const maxDim = Math.max(img.naturalWidth || 0, img.naturalHeight || 0);
+      if (maxDim <= 0) return file;
+      const scale = Math.min(1, 1600 / maxDim);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((res) => resolve(res), 'image/webp', 0.86),
+      );
+      if (!blob || blob.type !== 'image/webp' || blob.size <= 0 || blob.size >= file.size) {
+        return file;
+      }
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'imagen';
+      return new File([blob], `${baseName}.webp`, { type: 'image/webp' });
+    } catch {
+      return file;
+    } finally {
+      this.secureFiles?.revokePreviewUrl(url);
+    }
+  }
+
+  protected resolveAttachmentUrl(relativeOrFull: string | null | undefined): string {
+    if (!relativeOrFull) return '';
+    return this.secureFiles ? this.secureFiles.resolveContentUrl(relativeOrFull) : relativeOrFull;
+  }
+
+  protected resolveAttachmentSrcSet(srcSet: string | null | undefined): string | null {
+    if (!srcSet) return null;
+    return srcSet
+      .split(',')
+      .map((part) => {
+        const trimmed = part.trim();
+        const spaceIdx = trimmed.lastIndexOf(' ');
+        if (spaceIdx <= 0) return this.resolveAttachmentUrl(trimmed);
+        const url = trimmed.slice(0, spaceIdx);
+        const descriptor = trimmed.slice(spaceIdx + 1);
+        return `${this.resolveAttachmentUrl(url)} ${descriptor}`;
+      })
+      .join(', ');
+  }
+
+  protected formatAttachmentSize(bytes: number | null | undefined): string {
+    const val = Number(bytes) || 0;
+    if (val >= 1024 * 1024) return `${(val / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(val / 1024))} KB`;
+  }
+
+  protected startEditPost(post: CommunityPost): void {
+    if (!this.isSelf() || this.editPostBusy()) return;
+    if (this.editingPostId() && this.editingPostId() !== post.id) {
+      void this.cancelEditPost();
+    }
+    this.actionError.set('');
+    this.editingPostId.set(post.id);
+    this.editingPostText.set(post.text || '');
+    this.editingPostAttachments.set(
+      (post.attachments ?? []).map((att) => ({
+        key: att.id,
+        existingFileId: att.id,
+        fileName: `Adjunto.${att.extension || 'archivo'}`,
+        extension: att.extension || '',
+        sizeBytes: att.sizeBytes,
+        isImage: att.image,
+        previewUrl: att.image ? this.resolveAttachmentUrl(att.url) : null,
+        altText: att.altText || '',
+      })),
+    );
+  }
+
+  protected async cancelEditPost(): Promise<void> {
+    const draftItems = this.editingPostAttachments();
+    this.editingPostId.set(null);
+    this.editingPostText.set('');
+    this.editingPostAttachments.set([]);
+    for (const item of draftItems) {
+      if (item.handle) {
+        const st = item.handle.status();
+        if (st === 'validating' || st === 'uploading' || st === 'scanning') {
+          await item.handle.cancel();
+        } else if (item.handle.result()?.id && this.secureFiles) {
+          try {
+            await firstValueFrom(
+              this.secureFiles.deleteFile(item.handle.result()!.id, 'Edición cancelada'),
+            );
+          } catch {
+            // Best effort cleanup of unsaved uploaded files
+          }
+        }
+        item.handle.disposePreview();
+      }
+    }
+  }
+
+  protected async saveEditPost(post: CommunityPost): Promise<void> {
+    if (!this.isSelf() || this.editPostBusy() || this.hasUploadingEditAttachments()) return;
+    const text = this.editingPostText().trim();
+    const attachmentInputs: CommunityPostAttachmentInput[] = [];
+    for (const item of this.editingPostAttachments()) {
+      const fileId = item.existingFileId ?? item.handle?.result()?.id;
+      if (fileId) {
+        attachmentInputs.push({ fileId, altText: item.altText.trim() });
+      }
+    }
+    if (!text && !post.photos.length && attachmentInputs.length === 0) {
+      this.actionError.set('La publicación no puede quedar vacía sin texto ni adjuntos.');
+      return;
+    }
+
+    this.editPostBusy.set(true);
+    this.actionError.set('');
+    try {
+      const updated = await firstValueFrom(
+        this.api.updatePost(post.id, this.editingPostText(), attachmentInputs),
+      );
+      this.posts.update((list) => list.map((p) => (p.id === post.id ? updated : p)));
+      for (const item of this.editingPostAttachments()) {
+        item.handle?.disposePreview();
+      }
+      this.editingPostId.set(null);
+      this.editingPostText.set('');
+      this.editingPostAttachments.set([]);
+      this.snackBar.open('Publicación actualizada.', 'Cerrar', { duration: 3000 });
+    } catch {
+      this.actionError.set('No pudimos guardar los cambios de la publicación.');
+    } finally {
+      this.editPostBusy.set(false);
+    }
+  }
+
   protected async publish() {
+    const cleanAttachments: CommunityPostAttachmentInput[] = [];
+    for (const draft of this.draftAttachments()) {
+      const meta = draft.handle?.result();
+      if (meta && draft.handle?.status() === 'clean') {
+        cleanAttachments.push({ fileId: meta.id, altText: draft.altText.trim() });
+      }
+    }
+
     if (
       !this.isSelf() ||
       this.busy() ||
       this.reading() ||
-      (!this.text.trim() && !this.draftPhotos().length)
+      this.hasUploadingDrafts() ||
+      (!this.text.trim() && !this.draftPhotos().length && !cleanAttachments.length)
     )
       return;
     this.busy.set(true);
     this.actionError.set('');
     const id = this.id();
     try {
-      const post = await firstValueFrom(this.api.publish(this.text, this.draftPhotos()));
+      const post = await firstValueFrom(
+        this.api.publish(this.text, this.draftPhotos(), cleanAttachments),
+      );
       if (id !== this.id()) return;
       this.posts.update((posts) => [post, ...posts]);
       this.profile.update((p) => (p ? { ...p, postCount: p.postCount + 1 } : p));
       this.text = '';
       this.draftPhotos.set([]);
+      for (const draft of this.draftAttachments()) {
+        draft.handle?.disposePreview();
+      }
+      this.draftAttachments.set([]);
     } catch {
       this.actionError.set(
-        'No se publicó. Tu texto y fotos se conservaron para que puedas reintentar.',
+        'No se publicó. Tu texto y adjuntos se conservaron para que puedas reintentar.',
       );
     } finally {
       this.busy.set(false);
@@ -993,7 +1339,7 @@ export class CommunityProfilePage {
       !this.isSelf() ||
       this.busy() ||
       !window.confirm(
-        '¿Eliminar esta publicación de tu perfil? Dejará de ser visible para los demás.',
+        '¿Eliminar esta publicación y sus archivos adjuntos? Dejará de ser visible permanentemente.',
       )
     )
       return;

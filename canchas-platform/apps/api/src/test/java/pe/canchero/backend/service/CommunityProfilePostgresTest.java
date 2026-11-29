@@ -19,7 +19,11 @@ class CommunityProfilePostgresTest {
     jdbc.execute(Files.readString(Path.of("../../docs/sql/perfiles_comunidad.sql")));
     jdbc.execute("DO $$ BEGIN IF NOT EXISTS(select 1 from pg_roles where rolname='anon') THEN CREATE ROLE anon; END IF; IF NOT EXISTS(select 1 from pg_roles where rolname='authenticated') THEN CREATE ROLE authenticated; END IF; END $$");
     jdbc.execute(Files.readString(Path.of("../../supabase/migrations/20261111090000_identificador_perfil.sql")));
-    service=new CommunityProfileService(jdbc,json);
+    var files = new pe.canchero.backend.service.files.SecureFileService(jdbc,
+        pe.canchero.backend.service.files.FileUploadProperties.defaultsForTests(), null, null,
+        new pe.canchero.backend.service.files.MagicBytesDetector(), new pe.canchero.backend.service.files.ImageSanitizer(), null, null,
+        new pe.canchero.backend.service.files.AntivirusRouter(new pe.canchero.backend.service.files.LocalEicarDevScanner()), null, null, CLOCK);
+    service=new CommunityProfileService(jdbc,json,files);
   }
   @Test void ownerUsesOwnPhotoAndAllOwnedVenuesWithoutAdminGlobalScopeOrPrivateContact() throws Exception {
     jdbc.update("update usuario set id_rol=3,apellido='Apellido',correo='correo-privado@test',telefono='PRIVATEPHONE' where id_usuario=?",OWNER_A_ID);
@@ -50,7 +54,9 @@ class CommunityProfilePostgresTest {
     var out=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"jpeg",out);
     String photo="data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(out.toByteArray());
     var post=service.publish(PLAYER_1,"Mi partido",List.of(photo));
-    assertEquals(PLAYER_1.id(),post.authorId());assertEquals(photo,service.posts(PLAYER_1_ID,0).items().get(0).photos().get(0));
+    assertEquals(PLAYER_1.id(),post.authorId());assertEquals(post.photos().getFirst(),service.posts(PLAYER_1_ID,0).items().get(0).photos().get(0));
+    assertNotEquals(photo,post.photos().getFirst());
+    assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(post.photos().getFirst().substring(23)))));
     assertThrows(ResponseStatusException.class,()->service.deletePost(OWNER_A,UUID.fromString(post.id())));
     assertEquals(1,service.posts(PLAYER_1_ID,0).items().size());
     service.deletePost(PLAYER_1,UUID.fromString(post.id()));assertTrue(service.posts(PLAYER_1_ID,0).items().isEmpty());
@@ -79,10 +85,12 @@ class CommunityProfilePostgresTest {
     var image=new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB);var out=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"jpeg",out);
     String photo="data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(out.toByteArray());
     service.saveSettings(PLAYER_1,new CommunityProfileService.Settings("Bio","",photo,photo,true));
-    assertEquals(photo,service.profile(PLAYER_1_ID).photo());assertEquals(photo,service.profile(PLAYER_1_ID).cover());
+    String cleanPhoto=service.profile(PLAYER_1_ID).photo();
+    assertNotEquals(photo,cleanPhoto); assertEquals(cleanPhoto,service.profile(PLAYER_1_ID).cover());
+    assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(cleanPhoto.substring(23)))));
     assertNull(service.profile(PLAYER_2_ID).photo());
     service.saveSettings(PLAYER_1,new CommunityProfileService.Settings("Bio","",photo,null,true));
-    assertNull(service.profile(PLAYER_1_ID).photo());assertEquals(photo,service.profile(PLAYER_1_ID).cover());
+    assertNull(service.profile(PLAYER_1_ID).photo());assertEquals(cleanPhoto,service.profile(PLAYER_1_ID).cover());
   }
 
 }

@@ -190,6 +190,8 @@ class BookingAuthorizationIsolationTest {
         tokenPlayer2 = tokenService.issue(player2Id, true);
         tokenAdmin = tokenService.issue(adminId, true);
 
+        OwnerApprovalTestSupport.approve(jdbc, ownerAId, ownerBId);
+
         mvc = MockMvcBuilders.standaloneSetup(new BookingController(dataService))
                 .addInterceptors(new ApiAuthorizationInterceptor(tokenService, new AuthService(jdbc, tokenService)))
                 .build();

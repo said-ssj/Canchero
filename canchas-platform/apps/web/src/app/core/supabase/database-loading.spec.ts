@@ -3,11 +3,147 @@ import { HttpClient } from '@angular/common/http';
 import { vi } from 'vitest';
 import { Subject, of, throwError } from 'rxjs';
 import { DatabaseService } from './database.service';
+import { SecureFileService } from '../services/secure-file.service';
+import { environment } from '@env/environment';
 
 const loader = DatabaseService.prototype as unknown as { cargarDatosIniciales(): Promise<void> };
 
 describe('DatabaseService catalog lifecycle', () => {
-  afterEach(() => vi.restoreAllMocks());
+  const configuredPreview = environment.localCatalogPreview;
+  beforeEach(() => {
+    environment.localCatalogPreview = false;
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    environment.localCatalogPreview = configuredPreview;
+  });
+
+  it('muestra borradores en vista local sin convertirlos en sedes verificadas', () => {
+    vi.spyOn(loader, 'cargarDatosIniciales').mockResolvedValue(undefined);
+    TestBed.configureTestingModule({ providers: [{ provide: HttpClient, useValue: {} }] });
+    const service = TestBed.inject(DatabaseService);
+    service.sedes.set([
+      { id: 1, activo: true, estadoVerificacion: 'BORRADOR' },
+      { id: 2, activo: true, estadoVerificacion: 'SUSPENDIDA' },
+    ]);
+    service.canchas.set([1, 2].map((id) => ({ id, sede_id: id, activa: true })));
+    environment.localCatalogPreview = true;
+    const venues = service.getVenuesPublicos();
+    expect(venues.map((v) => v.id)).toEqual(['1']);
+    expect(venues[0].verificada).toBe(false);
+    environment.localCatalogPreview = false;
+    expect(service.getVenuesPublicos()).toEqual([]);
+  });
+
+  it('acepta un catálogo vacío confirmado sin consultar todas las canchas ni una fuente alternativa', async () => {
+    const get = vi.fn().mockReturnValue(of([]));
+    const direct = vi.spyOn(DatabaseService.prototype as any, 'fetchAll');
+    TestBed.configureTestingModule({ providers: [{ provide: HttpClient, useValue: { get } }] });
+    const service = TestBed.inject(DatabaseService);
+    await service.refreshCatalogo();
+    expect(service.catalogError()).toBe(false);
+    expect(service.catalogLoading()).toBe(false);
+    expect(service.sedes()).toEqual([]);
+    expect(get.mock.calls.map((call) => call[0])).toEqual([`${environment.apiUrl}/venues`]);
+    expect(direct).not.toHaveBeenCalled();
+  });
+
+  it('no usa tablas sin filtrar cuando falla la API y conserva el catálogo anterior para reintentar', async () => {
+    const backend = vi
+      .spyOn(DatabaseService.prototype as any, 'cargarCatalogoDesdeBackend')
+      .mockResolvedValue(false);
+    const direct = vi.spyOn(DatabaseService.prototype as any, 'fetchAll');
+    TestBed.configureTestingModule({ providers: [{ provide: HttpClient, useValue: {} }] });
+    const service = TestBed.inject(DatabaseService);
+    service.sedes.set([{ id: 54, activo: true, estadoVerificacion: 'VERIFICADA' }]);
+    await service.refreshCatalogo();
+    expect(service.catalogLoading()).toBe(false);
+    expect(service.catalogError()).toBe(true);
+    expect(service.sedes().map((sede) => sede.id)).toEqual([54]);
+    expect(direct).not.toHaveBeenCalled();
+    backend.mockImplementation(async () => true);
+    await service.refreshCatalogo();
+    expect(service.catalogError()).toBe(false);
+  });
+
+  it('no publica sedes borrador de la colección administrativa ni confía en un booleano obsoleto', () => {
+    vi.spyOn(loader, 'cargarDatosIniciales').mockResolvedValue(undefined);
+    TestBed.configureTestingModule({ providers: [{ provide: HttpClient, useValue: {} }] });
+    const service = TestBed.inject(DatabaseService);
+    service.sedes.set([
+      { id: 1, activo: true, estadoVerificacion: 'VERIFICADA' },
+      { id: 2, activo: true, estado_verificacion: 'VERIFICADA' },
+      { id: 3, activo: true, estadoVerificacion: 'BORRADOR', verificada: true },
+      { id: 4, activo: true, verificada: true },
+      { id: 5, activo: false, estadoVerificacion: 'VERIFICADA' },
+    ]);
+    service.canchas.set([1, 2, 3, 4, 5].map((id) => ({ id, sede_id: id, activa: true })));
+    expect(service.getVenuesPublicos().map((venue) => venue.id)).toEqual(['1', '2']);
+    expect(service.sedes()).toHaveLength(5);
+  });
+
+  it('publica una URL de imagen solo después de la inspección del servidor', async () => {
+    vi.spyOn(loader, 'cargarDatosIniciales').mockResolvedValue(undefined);
+    let complete!: (metadata: any) => void;
+    const disposePreview = vi.fn();
+    const uploadFile = vi.fn().mockReturnValue({
+      done: new Promise((resolve) => {
+        complete = resolve;
+      }),
+      disposePreview,
+      error: () => '',
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HttpClient, useValue: {} },
+        { provide: SecureFileService, useValue: { uploadFile } },
+      ],
+    });
+    const service = TestBed.inject(DatabaseService);
+    const file = new File(['fixture'], 'photo.png', { type: 'image/png' });
+    const pending = service.uploadPublicImage(file, 'venues');
+    let published = false;
+    void pending.then(() => {
+      published = true;
+    });
+    await Promise.resolve();
+    expect(published).toBe(false);
+    expect(uploadFile).toHaveBeenCalledWith(file, {
+      context: 'PUBLIC_IMAGE',
+      subType: 'venues',
+      preferDirectPresigned: false,
+    });
+    complete({
+      id: '9cb44b40-296c-4ee5-ad57-40f98effa821',
+      estado: 'limpio',
+      mimeType: 'image/png',
+    });
+    expect(await pending).toBe(
+      `${environment.apiUrl}/public-images/9cb44b40-296c-4ee5-ad57-40f98effa821`,
+    );
+    expect(disposePreview).toHaveBeenCalledOnce();
+  });
+
+  it('no publica archivos rechazados y libera la vista previa', async () => {
+    vi.spyOn(loader, 'cargarDatosIniciales').mockResolvedValue(undefined);
+    const disposePreview = vi.fn();
+    const uploadFile = vi.fn().mockReturnValue({
+      done: Promise.resolve({ estado: 'rechazado', mimeType: 'image/png' }),
+      error: () => 'Rechazado por antivirus',
+      disposePreview,
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HttpClient, useValue: {} },
+        { provide: SecureFileService, useValue: { uploadFile } },
+      ],
+    });
+    const service = TestBed.inject(DatabaseService);
+    await expect(service.uploadPublicImage(new File(['fixture'], 'photo.png'))).rejects.toThrow(
+      'Rechazado por antivirus',
+    );
+    expect(disposePreview).toHaveBeenCalledOnce();
+  });
 
   it('recovers through the API using the confirmed identity and preserves failure as an error', async () => {
     vi.spyOn(loader, 'cargarDatosIniciales').mockResolvedValue(undefined);

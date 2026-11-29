@@ -2,12 +2,14 @@ import { MercadoPagoApi, PaymentState } from '../../../core/payments/mercadopago
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { PaymentTrustBar } from '@shared/components/payment-trust-bar/payment-trust-bar';
 import { VenueWeather } from '@shared/components/venue-weather/venue-weather';
 import { DatabaseService } from '@core/supabase/database.service';
 import { AuthService } from '@core/auth/auth.service';
@@ -70,13 +72,15 @@ interface Complejo {
   imports: [
     FormsModule,
     RouterLink,
+    PaymentTrustBar,
     VenueWeather,
+    MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     MatProgressBarModule,
+    MatTooltipModule,
   ],
   selector: 'app-checkout',
   styleUrl: './checkout.css',
@@ -257,6 +261,7 @@ export class Checkout {
   protected readonly pad2 = (n: number): string => String(n).padStart(2, '0');
 
   constructor() {
+    void (this.db as Partial<DatabaseService>).ensureOperationalData?.();
     this.route.queryParamMap.subscribe((params) => {
       const cId = params.get('courtId');
       const changed = cId !== this.queryCourtId();
@@ -1059,11 +1064,14 @@ export class Checkout {
       if (held && this.matchesHeldSelection()) {
         const verified = await this.mp.state(held.id);
         if (!verified.canResume) {
-          await this.router.navigate(['/pago/resultado'], { queryParams: { checkout: held.id } });
+          await this.router.navigate(
+            [verified.estado === 'pendiente' ? '/pago/tarjeta' : '/pago/resultado'],
+            { queryParams: { checkout: held.id } },
+          );
           return;
         }
       }
-      const result = await this.mp.start({
+      const result = await this.mp.prepareCard({
         courtId: String(court.id),
         // Una API antigua debe rechazar un conjunto, nunca reservar solo su primer dia.
         ...(this.bookingBlocks().length === 1
@@ -1078,13 +1086,15 @@ export class Checkout {
       });
       try {
         sessionStorage.setItem(
-          `mp-convocados:${result.id}`,
+          `mp-convocados:${result.reservation.id}`,
           JSON.stringify({ userId: user?.id, players: this.players().filter((p) => !p.isCaptain) }),
         );
       } catch {
         /* No impedir el pago si el navegador bloquea el borrador local. */
       }
-      this.mp.open(result.checkoutUrl);
+      await this.router.navigate(['/pago/tarjeta'], {
+        queryParams: { checkout: result.reservation.id },
+      });
     } catch (err: any) {
       const status = err?.status;
       const genericErrors = new Set([
