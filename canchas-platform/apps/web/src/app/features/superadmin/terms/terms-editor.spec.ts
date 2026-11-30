@@ -12,8 +12,17 @@ describe('TermsEditorComponent', () => {
   let termsService: TermsAdminService;
 
   const mockTerms: TermsData = {
+    tipo: 'terminos',
     version: '2026-11-30',
     contenido: '<p>Términos originales</p>',
+    actualizadoEn: '2026-11-30T10:00:00Z',
+    actualizadoPor: 'Super Admin',
+  };
+
+  const mockPrivacy: TermsData = {
+    tipo: 'privacidad',
+    version: '2026-11-30',
+    contenido: '<p>Políticas de privacidad</p>',
     actualizadoEn: '2026-11-30T10:00:00Z',
     actualizadoPor: 'Super Admin',
   };
@@ -29,11 +38,16 @@ describe('TermsEditorComponent', () => {
           provide: TermsAdminService,
           useValue: {
             getTerms: vi.fn().mockReturnValue(of(mockTerms)),
-            updateTerms: vi.fn().mockReturnValue(
+            getDocument: vi.fn((type: string) =>
+              of(type === 'privacidad' ? mockPrivacy : mockTerms),
+            ),
+            updateDocument: vi.fn((type: string, payload: any) =>
               of({
-                ...mockTerms,
-                version: '2026-12-01',
-                contenido: '<p>Términos modificados</p>',
+                tipo: type,
+                version: payload.version,
+                contenido: payload.contenido,
+                actualizadoEn: '2026-12-01T12:00:00Z',
+                actualizadoPor: 'Super Admin',
               }),
             ),
           },
@@ -47,36 +61,39 @@ describe('TermsEditorComponent', () => {
     fixture.detectChanges();
   });
 
-  it('debe crearse y cargar los términos iniciales', () => {
+  it('debe crearse y cargar los términos inicialmente', () => {
     expect(component).toBeTruthy();
-    expect(termsService.getTerms).toHaveBeenCalled();
+    expect(termsService.getDocument).toHaveBeenCalledWith('terminos');
+    expect((component as any).currentDocType()).toBe('terminos');
     expect((component as any).version()).toBe('2026-11-30');
     expect((component as any).content()).toBe('<p>Términos originales</p>');
   });
 
-  it('debe alternar pestañas entre edición y vista previa', () => {
-    expect((component as any).activeTab()).toBe('edit');
-    (component as any).activeTab.set('preview');
-    expect((component as any).activeTab()).toBe('preview');
+  it('debe cambiar de documento a políticas de privacidad', () => {
+    component.switchDocType('privacidad');
+    expect((component as any).currentDocType()).toBe('privacidad');
+    expect(termsService.getDocument).toHaveBeenCalledWith('privacidad');
+    expect((component as any).content()).toBe('<p>Políticas de privacidad</p>');
   });
 
-  it('debe guardar términos modificados exitosamente', () => {
+  it('debe guardar cambios de políticas de privacidad', () => {
+    component.switchDocType('privacidad');
     (component as any).version.set('2026-12-01');
-    (component as any).content.set('<p>Términos modificados</p>');
+    (component as any).content.set('<p>Políticas modificadas</p>');
 
-    component.saveTerms();
+    component.saveDocument();
 
-    expect(termsService.updateTerms).toHaveBeenCalledWith({
+    expect(termsService.updateDocument).toHaveBeenCalledWith('privacidad', {
       version: '2026-12-01',
-      contenido: '<p>Términos modificados</p>',
+      contenido: '<p>Políticas modificadas</p>',
     });
     expect((component as any).feedbackType()).toBe('success');
   });
 
-  it('debe manejar error cuando falla la actualización', () => {
-    vi.spyOn(termsService, 'updateTerms').mockReturnValue(throwError(() => ({ status: 403 })));
+  it('debe manejar error al guardar sin permisos', () => {
+    vi.spyOn(termsService, 'updateDocument').mockReturnValue(throwError(() => ({ status: 403 })));
 
-    component.saveTerms();
+    component.saveDocument();
 
     expect((component as any).feedbackType()).toBe('error');
     expect((component as any).feedbackMessage()).toContain('No tienes permisos');

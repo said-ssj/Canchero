@@ -37,25 +37,44 @@ describe('TermsAdminService', () => {
     req.flush(mockData);
   });
 
-  it('debe actualizar los términos mediante PUT /terms', () => {
+  it('debe obtener la política de privacidad mediante GET /terms/document/privacidad', () => {
+    const mockData: TermsData = {
+      tipo: 'privacidad',
+      version: '2026-11-30',
+      contenido: '<p>Política de privacidad</p>',
+      actualizadoEn: '2026-11-30T10:00:00Z',
+      actualizadoPor: 'Super Admin',
+    };
+
+    service.getDocument('privacidad').subscribe((data) => {
+      expect(data).toEqual(mockData);
+    });
+
+    const req = httpMock.expectOne(`${environment.apiUrl}/terms/document/privacidad`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockData);
+  });
+
+  it('debe actualizar la política de privacidad mediante PUT /terms/document/privacidad', () => {
     const payload = {
       version: '2026-12-01',
-      contenido: '<p>Contenido actualizado</p>',
+      contenido: '<p>Privacidad actualizada</p>',
     };
 
     const mockResponse: TermsData = {
+      tipo: 'privacidad',
       version: '2026-12-01',
-      contenido: '<p>Contenido actualizado</p>',
+      contenido: '<p>Privacidad actualizada</p>',
       actualizadoEn: '2026-12-01T12:00:00Z',
       actualizadoPor: 'Super Admin',
     };
 
-    service.updateTerms(payload).subscribe((data) => {
+    service.updateDocument('privacidad', payload).subscribe((data) => {
       expect(data.version).toBe('2026-12-01');
-      expect(data.contenido).toBe('<p>Contenido actualizado</p>');
+      expect(data.contenido).toBe('<p>Privacidad actualizada</p>');
     });
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/terms`);
+    const req = httpMock.expectOne(`${environment.apiUrl}/terms/document/privacidad`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual(payload);
     req.flush(mockResponse);

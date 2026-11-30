@@ -1,17 +1,17 @@
 <div class="terms-editor-container">
   <header class="terms-editor-header">
     <div class="header-titles">
-      <h1>Términos y condiciones de la plataforma</h1>
+      <h1>Documentación Legal de la Plataforma</h1>
       <p>
-        Edita el contenido legal oficial y la versión vigente que aceptan los usuarios y dueños.
+        Administra y actualiza los Términos y Condiciones o las Políticas de Privacidad vigentes.
       </p>
     </div>
     <div class="header-actions">
       <a
-        routerLink="/terminos"
+        [routerLink]="currentDocType() === 'terminos' ? '/terminos' : '/privacidad'"
         target="_blank"
         class="btn btn-secondary"
-        title="Ver vista pública de términos"
+        title="Ver documento público"
       >
         Ver público
       </a>
@@ -19,12 +19,31 @@
         type="button"
         class="btn btn-primary"
         [disabled]="saving() || loading()"
-        (click)="saveTerms()"
+        (click)="saveDocument()"
       >
         {{ saving() ? 'Guardando...' : 'Guardar cambios' }}
       </button>
     </div>
   </header>
+
+  <div class="doc-selector-bar">
+    <button
+      type="button"
+      class="doc-type-btn"
+      [class.active]="currentDocType() === 'terminos'"
+      (click)="switchDocType('terminos')"
+    >
+      Términos y Condiciones
+    </button>
+    <button
+      type="button"
+      class="doc-type-btn"
+      [class.active]="currentDocType() === 'privacidad'"
+      (click)="switchDocType('privacidad')"
+    >
+      Políticas de Privacidad
+    </button>
+  </div>
 
   @if (feedbackMessage()) {
     <div
@@ -39,7 +58,9 @@
   <div class="editor-card">
     <div class="editor-meta-row">
       <div class="form-group version-group">
-        <label for="terms-version" class="form-label">Versión del documento</label>
+        <label for="terms-version" class="form-label"
+          >Versión del documento ({{ currentDocType() }})</label
+        >
         <input
           id="terms-version"
           type="text"
@@ -84,7 +105,11 @@
         class="editor-textarea"
         [value]="content()"
         (input)="onContentChange($event)"
-        placeholder="Redacta o pega el contenido HTML de los términos y condiciones..."
+        [placeholder]="
+          'Redacta o edita el contenido HTML para ' +
+          (currentDocType() === 'terminos' ? 'Términos y Condiciones' : 'Políticas de Privacidad') +
+          '...'
+        "
       ></textarea>
     } @else {
       <div class="preview-pane" [innerHTML]="content()"></div>

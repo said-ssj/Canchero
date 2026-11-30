@@ -65,7 +65,7 @@ export class SuperadminLayout {
         },
         {
           route: '/superadmin/terminos',
-          label: 'Términos y condiciones',
+          label: 'Documentación',
           icon: 'description',
         },
       ],
