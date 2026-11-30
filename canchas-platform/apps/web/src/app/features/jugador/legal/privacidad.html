@@ -44,369 +44,374 @@
     </details>
   </aside>
   <article class="legal-page legal-document" id="documento-inicio">
-    <header class="legal-header">
-      <p class="legal-kicker">CANCHERO · INFORMACIÓN LEGAL</p>
-      <h1 class="legal-title">Política de privacidad</h1>
-      <p class="legal-lead">
-        Qué datos se utilizan, para qué sirven, quién puede recibirlos y qué opciones tienes.
-      </p>
-      <p class="legal-date">Versión de trabajo · 28 de noviembre de 2026</p>
-    </header>
-    <div class="legal-notice-box" role="note">
-      <mat-icon aria-hidden="true">info</mat-icon>
-      <div>
-        <strong>Borrador en revisión.</strong> El responsable, RUC cuando corresponda, domicilio y
-        canal formal todavía no están definidos. Deben completarse y el texto debe revisarse
-        jurídicamente antes de su publicación definitiva.
+    @if (dynamicContent()) {
+      <div [innerHTML]="dynamicContent()"></div>
+    } @else {
+      <header class="legal-header">
+        <p class="legal-kicker">CANCHERO · INFORMACIÓN LEGAL</p>
+        <h1 class="legal-title">Política de privacidad</h1>
+        <p class="legal-lead">
+          Qué datos se utilizan, para qué sirven, quién puede recibirlos y qué opciones tienes.
+        </p>
+        <p class="legal-date">Versión oficial · {{ version() }}</p>
+      </header>
+      <div class="legal-notice-box" role="note">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <div>
+          <strong>Borrador en revisión.</strong> El responsable, RUC cuando corresponda, domicilio y
+          canal formal todavía no están definidos. Deben completarse y el texto debe revisarse
+          jurídicamente antes de su publicación definitiva.
+        </div>
       </div>
-    </div>
-    <section class="legal-section" id="privacidad-responsable">
-      <h2>1. Responsable y alcance</h2>
-      <p>
-        Esta política explica el tratamiento de datos relacionado con cuentas, reservas, pagos,
-        pases de acceso, comunidad y verificación de complejos deportivos de Canchero. El marco de
-        referencia es la Ley N.° 29733 y su Reglamento aprobado por el Decreto Supremo N.°
-        016-2024-JUS.
-      </p>
-      <p>
-        <strong>Datos pendientes:</strong> identidad o razón social del responsable, RUC cuando
-        corresponda, domicilio, canal formal de privacidad e identificación de los bancos de datos
-        que correspondan. Estos datos, los proveedores efectivamente contratados y el calendario de
-        conservación deben completarse antes de publicar la versión definitiva. No se afirma una
-        inscripción o certificación que aún no ha sido acreditada.
-      </p>
-      @if (
-        business.name ||
-        business.taxId ||
-        business.email ||
-        business.privacyEmail ||
-        business.address
-      ) {
-        <dl>
-          @if (business.name) {
-            <dt>Responsable</dt>
-            <dd>{{ business.name }}</dd>
-          }
-          @if (business.taxId) {
-            <dt>RUC</dt>
-            <dd>{{ business.taxId }}</dd>
-          }
-          @if (business.address) {
-            <dt>Domicilio</dt>
-            <dd>{{ business.address }}</dd>
-          }
-          @if (business.privacyEmail || business.email) {
-            <dt>Contacto</dt>
-            <dd>{{ business.privacyEmail || business.email }}</dd>
-          }
-        </dl>
-      }
-    </section>
-    <section class="legal-section" id="privacidad-datos">
-      <h2>2. Qué información se utiliza</h2>
-      <ul>
-        <li>
-          <strong>Cuenta y perfil:</strong> nombre, correo, identificador público, credenciales
-          protegidas y los datos, foto o preferencias que completes. El celular es opcional en el
-          registro, aunque alguna operación puede requerir un contacto específico informado en ese
-          momento.
-        </li>
-        <li>
-          <strong>Acceso con Google:</strong> identificador de la cuenta, nombre, correo y foto que
-          el proveedor facilite conforme a los permisos autorizados. Canchero no recibe tu
-          contraseña de Google.
-        </li>
-        <li>
-          <strong>Reservas y pagos:</strong> sede, cancha, horarios, participantes, importes,
-          referencias y estados de la transacción, incidencias y validaciones del pase QR. El
-          procesamiento de tarjetas se realiza mediante Mercado Pago.
-        </li>
-        <li>
-          <strong>Comunidad:</strong> mensajes, publicaciones, comentarios, reacciones, relaciones
-          entre cuentas, bloqueos, reportes y adjuntos que utilices.
-        </li>
-        <li>
-          <strong>Verificación de dueños:</strong> identificación del solicitante, documentos del
-          local, imágenes y ubicación de la cancha, declaración y datos de titularidad del medio de
-          cobro. Una selfie de verificación no implica que exista reconocimiento facial
-          automatizado.
-        </li>
-        <li>
-          <strong>Operación técnica:</strong> información necesaria para mantener sesiones, prevenir
-          abuso, atender errores y comprobar accesos. Los proveedores de infraestructura pueden
-          procesar direcciones IP y datos técnicos de conexión.
-        </li>
-      </ul>
-    </section>
-    <section class="legal-section" id="privacidad-finalidades">
-      <h2>3. Para qué se utilizan y qué es opcional</h2>
-      <p>
-        Los datos necesarios para crear y mantener tu cuenta, gestionar una reserva, verificar un
-        pago, controlar un pase o atender una solicitud se utilizan para esas funciones y con la
-        base jurídica que corresponda. La seguridad y prevención del fraude requieren tratar
-        información pertinente de acceso, operaciones y evidencias; no justifican recopilar datos
-        sin límite.
-      </p>
-      <p>
-        Las fotos de perfil, publicaciones, adjuntos, preferencias de alertas y ubicación para
-        recomendaciones son opcionales. Si no facilitas un dato indispensable para una operación,
-        esa operación puede no completarse; esto debe explicarse al solicitarlo. Rechazar ubicación
-        no impide explorar sedes por ciudad o distrito.
-      </p>
-      <p>
-        Aceptar los términos no equivale a autorizar publicidad ni a consentir cualquier tratamiento
-        futuro. Las finalidades adicionales que requieran consentimiento deberán ofrecerse de forma
-        separada, informada y revocable. No se contempla vender tus datos ni publicar documentos de
-        verificación.
-      </p>
-    </section>
-    <section class="legal-section" id="privacidad-publico">
-      <h2>4. Qué pueden ver otras personas</h2>
-      <p>
-        Tu nombre público, identificador, foto y contenido del perfil pueden mostrarse a otros
-        usuarios según las funciones y audiencia disponibles. No incluyas en publicaciones públicas
-        tu documento de identidad, dirección privada, datos bancarios ni información de otra persona
-        sin autorización.
-      </p>
-      <p>
-        Los mensajes se dirigen a sus participantes y cuentan con controles de acceso, pero
-        <strong>no tienen cifrado de extremo a extremo</strong>. El servicio y el personal
-        autorizado pueden tratar su contenido cuando sea necesario para operar la función, atender
-        una incidencia o investigar un reporte, conforme a los controles aplicables.
-      </p>
-      <p>
-        La sede y su personal autorizado reciben los datos necesarios para cumplir la reserva y
-        verificar el ingreso. Quien recibe un pase o archivo compartido puede conservarlo o
-        reenviarlo. Un bloqueo o borrado no garantiza retirar copias que ya estén fuera del control
-        de Canchero.
-      </p>
-    </section>
-    <section class="legal-section" id="privacidad-ubicacion">
-      <h2>5. Ubicación aproximada y mapas</h2>
-      <p>
-        «Buscar cerca de mí» solicita permiso al navegador solo cuando pulsas esa opción. Se pide
-        una lectura sin alta precisión y se redondea a una cuadrícula de 0,1 grados antes de
-        conservarla en memoria. El resultado identifica una zona amplia; puede no coincidir con tu
-        ciudad real y no se usa para comprobar tu domicilio.
-      </p>
-      <p>
-        Esa preferencia no se guarda en tu cuenta ni en el almacenamiento persistente del navegador.
-        Puedes quitarla desde el control de ubicación y gestionar el permiso desde tu navegador. Si
-        no lo autorizas, puedes utilizar filtros manuales.
-      </p>
-      <p>
-        Los mapas cargan imágenes cartográficas de OpenStreetMap. Al mostrarlas, el proveedor recibe
-        peticiones de la zona del mapa y datos de conexión; quitar la ubicación no elimina las
-        peticiones que ya se realizaron. La ruta a una sede puede abrir un servicio externo de
-        mapas.
-      </p>
-      <p>
-        La ubicación y evidencias de una cancha solicitadas durante la verificación de un dueño
-        tienen una finalidad distinta: comprobar el establecimiento. Ese proceso debe informar sus
-        datos requeridos antes del envío.
-      </p>
-    </section>
-    <section class="legal-section" id="privacidad-proveedores">
-      <h2>6. Proveedores, destinatarios y transferencias</h2>
-      <div class="legal-table-wrap">
-        <table>
-          <caption>
-            Servicios contemplados en la arquitectura actual
-          </caption>
-          <thead>
-            <tr>
-              <th>Servicio</th>
-              <th>Función y datos relacionados</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Supabase</td>
-              <td>
-                Autenticación con Google, base de datos, archivos y eventos en tiempo real, según la
-                configuración utilizada.
-              </td>
-            </tr>
-            <tr>
-              <td>Render y Vercel</td>
-              <td>
-                Ejecución de la API y entrega de la web, con datos técnicos de las peticiones.
-              </td>
-            </tr>
-            <tr>
-              <td>Mercado Pago</td>
-              <td>
-                Procesamiento del pago, prevención de fraude y comunicación de su estado. Aplica
-                también su propia información de privacidad.
-              </td>
-            </tr>
-            <tr>
-              <td>Google</td>
-              <td>Inicio de sesión si lo eliges y mapas externos si abres una ruta.</td>
-            </tr>
-            <tr>
-              <td>OpenStreetMap</td>
-              <td>Entrega de la cartografía correspondiente a la zona visualizada.</td>
-            </tr>
-            <tr>
-              <td>Correo y diagnóstico, cuando estén activados</td>
-              <td>
-                Integraciones de correo transaccional con Brevo o Resend y diagnóstico de errores
-                con Sentry. El proveedor activo y su ubicación deben confirmarse para la versión
-                publicada.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Estos servicios pueden implicar tratamiento fuera del Perú. Antes de publicar deben
-        documentarse los destinatarios efectivos, países o regiones pertinentes y garantías
-        aplicables. Esta política no presume que toda la información se aloja en Perú ni que un
-        proveedor tiene acceso irrestricto a todos los datos.
-      </p>
-      <p>
-        También pueden comunicarse datos necesarios a autoridades cuando exista una obligación o
-        requerimiento válido. Debe limitarse la información al fin que justifica esa comunicación.
-      </p>
-    </section>
-    <section class="legal-section" id="privacidad-seguridad">
-      <h2>7. Pagos, documentos y protección de la información</h2>
-      <p>
-        Los campos seguros de tarjeta envían los datos al procesador. Canchero gestiona el token o
-        referencia y el resultado de la operación; no está diseñado para almacenar el número
-        completo de tarjeta ni el CVV. No envíes esos datos por chat ni como adjunto a un reclamo.
-      </p>
-      <p>
-        Los documentos de verificación requieren almacenamiento privado, acceso autorizado y las
-        medidas de cifrado, análisis de archivos y auditoría previstas para ese flujo. La
-        configuración del despliegue debe verificarse antes de admitir documentos reales; describir
-        estas medidas no constituye una certificación de seguridad absoluta.
-      </p>
-      <p>
-        Se limita el acceso según funciones y permisos. En el diagnóstico de errores se procura
-        omitir contenidos de formularios, credenciales y mensajes. Si detectas acceso indebido,
-        utiliza los canales de atención publicados sin adjuntar contraseñas ni códigos de acceso.
-      </p>
-    </section>
-    <section class="legal-section" id="privacidad-conservacion">
-      <h2>8. Durante cuánto tiempo se conservan</h2>
-      <p>
-        Los datos de cuenta se conservan mientras sean necesarios para mantenerla y prestar las
-        funciones solicitadas. Los registros de reservas, pagos, reclamos y prevención de fraude
-        pueden necesitar conservación adicional por obligaciones o controversias justificadas; no
-        deben reutilizarse para otras finalidades incompatibles.
-      </p>
-      <p>
-        Los documentos de verificación tienen un mecanismo de vencimiento y eliminación programada.
-        El plazo efectivo, sus excepciones justificadas y los ciclos de copias de seguridad están
-        <strong>pendientes de definición y validación para la versión pública</strong>; no se ofrece
-        un borrado instantáneo o una conservación ilimitada.
-      </p>
-      <p>
-        Las publicaciones o mensajes pueden seguir siendo necesarios para sus destinatarios, una
-        incidencia o una obligación aplicable. Las solicitudes de eliminación deben evaluar esos
-        motivos y explicar la información que, de forma excepcional, deba conservarse y durante
-        cuánto tiempo.
-      </p>
-    </section>
-    <section class="legal-section" id="privacidad-dispositivo">
-      <h2>9. Sesiones y almacenamiento en el dispositivo</h2>
-      <p>
-        La web utiliza almacenamiento del navegador para la sesión, preferencias como el tema y
-        ciertos datos de funcionamiento. La permanencia de la sesión depende de la opción elegida y
-        de los controles de seguridad. En equipos compartidos, cierra sesión al terminar.
-      </p>
-      <p>
-        Limpiar el almacenamiento puede cerrar la sesión o restablecer preferencias; no borra
-        automáticamente los registros del servidor. Los permisos del navegador para ubicación o
-        notificaciones pueden retirarse desde sus ajustes. Las comunicaciones operativas de una
-        reserva se distinguen de las alertas opcionales que decidas activar.
-      </p>
-    </section>
-    <section class="legal-section" id="privacidad-derechos">
-      <h2>10. Tus derechos y cómo solicitarlos</h2>
-      <p>
-        Puedes solicitar acceso a tus datos y conocer cómo se tratan, corregir información
-        incorrecta, pedir su cancelación cuando corresponda y oponerte a tratamientos en los
-        supuestos previstos. También puedes retirar un consentimiento sin que ello vuelva ilícito el
-        tratamiento realizado válidamente con anterioridad.
-      </p>
-      <p>
-        En <a routerLink="/cuenta">Mi cuenta</a> puedes modificar los campos habilitados y descargar
-        la exportación disponible de perfil, preferencias y reservas. Esa descarga no debe
-        presentarse como una copia íntegra de todos los registros. La opción actual de
-        desvinculación local cierra la sesión;
-        <strong>no elimina por sí misma tu cuenta ni los datos del servidor</strong>.
-      </p>
-      <p>
-        El canal formal para solicitudes de privacidad debe completarse antes de publicar. Mientras
-        se prepara, el <a routerLink="/ayuda">Centro de Ayuda</a> sirve como orientación y no
-        reemplaza un canal formal aún no definido. Una solicitud debe describir el derecho y la
-        información necesaria para localizar la cuenta; la identidad debe comprobarse de forma
-        proporcional, sin exigir públicamente copias de documentos.
-      </p>
-      <p>
-        El responsable debe atender los derechos conforme a los plazos y reglas aplicables,
-        justificar cualquier limitación y permitir acudir a la Autoridad Nacional de Protección de
-        Datos Personales. La atención de derechos de datos no debe confundirse con un reclamo
-        comercial.
-      </p>
-    </section>
-    <section class="legal-section" id="privacidad-menores">
-      <h2>11. Protección de menores y cambios de esta política</h2>
-      <p>
-        Los datos de menores requieren un tratamiento adecuado a su edad, a su interés superior y a
-        las autorizaciones legalmente exigibles. No se presume autorización por disponer de un
-        correo electrónico. Los representantes pueden solicitar orientación o ejercer los derechos
-        que correspondan, con verificación proporcional de su relación con el menor.
-      </p>
-      <p>
-        No se deben solicitar a menores datos innecesarios sobre su familia ni usar la mensajería
-        para obtener documentos o datos de pago. Los avisos y solicitudes de consentimiento deben
-        estar redactados en lenguaje comprensible.
-      </p>
-      <p>
-        La política debe indicar su versión y fecha de actualización. Nuevas finalidades,
-        destinatarios o cambios relevantes deberán informarse previamente y requerir el
-        consentimiento adicional que corresponda. No se presume aceptación de publicidad por seguir
-        navegando.
-      </p>
-    </section>
-    <section class="legal-section legal-sources">
-      <h2>Referencias oficiales</h2>
-      <p>Fuentes consultadas para preparar esta versión:</p>
-      <ul>
-        <li>
-          <a
-            href="https://www.gob.pe/institucion/anpd/normas-legales/2018427-29733-2011"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Ley N.° 29733, Ley de Protección de Datos Personales</a
-          >
-        </li>
-        <li>
-          <a
-            href="https://www.gob.pe/institucion/anpd/normas-legales/6554453-n-016-2024-jus"
-            target="_blank"
-            rel="noopener noreferrer"
-            >D.S. N.° 016-2024-JUS, Reglamento de la Ley N.° 29733</a
-          >
-        </li>
-        <li>
-          <a
-            href="https://www.gob.pe/9270-que-son-los-derechos-arco"
-            target="_blank"
-            rel="noopener noreferrer"
-            >ANPD: derechos de acceso, rectificación, cancelación y oposición</a
-          >
-        </li>
-      </ul>
-    </section>
-    <footer class="legal-footer-links">
-      <a mat-stroked-button routerLink="/registro">Volver al registro</a
-      ><a mat-stroked-button routerLink="/terminos">Términos y condiciones</a
-      ><a mat-stroked-button routerLink="/libro-reclamaciones">Libro de Reclamaciones</a>
-    </footer>
+      <section class="legal-section" id="privacidad-responsable">
+        <h2>1. Responsable y alcance</h2>
+        <p>
+          Esta política explica el tratamiento de datos relacionado con cuentas, reservas, pagos,
+          pases de acceso, comunidad y verificación de complejos deportivos de Canchero. El marco de
+          referencia es la Ley N.° 29733 y su Reglamento aprobado por el Decreto Supremo N.°
+          016-2024-JUS.
+        </p>
+        <p>
+          <strong>Datos pendientes:</strong> identidad o razón social del responsable, RUC cuando
+          corresponda, domicilio, canal formal de privacidad e identificación de los bancos de datos
+          que correspondan. Estos datos, los proveedores efectivamente contratados y el calendario
+          de conservación deben completarse antes de publicar la versión definitiva. No se afirma
+          una inscripción o certificación que aún no ha sido acreditada.
+        </p>
+        @if (
+          business.name ||
+          business.taxId ||
+          business.email ||
+          business.privacyEmail ||
+          business.address
+        ) {
+          <dl>
+            @if (business.name) {
+              <dt>Responsable</dt>
+              <dd>{{ business.name }}</dd>
+            }
+            @if (business.taxId) {
+              <dt>RUC</dt>
+              <dd>{{ business.taxId }}</dd>
+            }
+            @if (business.address) {
+              <dt>Domicilio</dt>
+              <dd>{{ business.address }}</dd>
+            }
+            @if (business.privacyEmail || business.email) {
+              <dt>Contacto</dt>
+              <dd>{{ business.privacyEmail || business.email }}</dd>
+            }
+          </dl>
+        }
+      </section>
+      <section class="legal-section" id="privacidad-datos">
+        <h2>2. Qué información se utiliza</h2>
+        <ul>
+          <li>
+            <strong>Cuenta y perfil:</strong> nombre, correo, identificador público, credenciales
+            protegidas y los datos, foto o preferencias que completes. El celular es opcional en el
+            registro, aunque alguna operación puede requerir un contacto específico informado en ese
+            momento.
+          </li>
+          <li>
+            <strong>Acceso con Google:</strong> identificador de la cuenta, nombre, correo y foto
+            que el proveedor facilite conforme a los permisos autorizados. Canchero no recibe tu
+            contraseña de Google.
+          </li>
+          <li>
+            <strong>Reservas y pagos:</strong> sede, cancha, horarios, participantes, importes,
+            referencias y estados de la transacción, incidencias y validaciones del pase QR. El
+            procesamiento de tarjetas se realiza mediante Mercado Pago.
+          </li>
+          <li>
+            <strong>Comunidad:</strong> mensajes, publicaciones, comentarios, reacciones, relaciones
+            entre cuentas, bloqueos, reportes y adjuntos que utilices.
+          </li>
+          <li>
+            <strong>Verificación de dueños:</strong> identificación del solicitante, documentos del
+            local, imágenes y ubicación de la cancha, declaración y datos de titularidad del medio
+            de cobro. Una selfie de verificación no implica que exista reconocimiento facial
+            automatizado.
+          </li>
+          <li>
+            <strong>Operación técnica:</strong> información necesaria para mantener sesiones,
+            prevenir abuso, atender errores y comprobar accesos. Los proveedores de infraestructura
+            pueden procesar direcciones IP y datos técnicos de conexión.
+          </li>
+        </ul>
+      </section>
+      <section class="legal-section" id="privacidad-finalidades">
+        <h2>3. Para qué se utilizan y qué es opcional</h2>
+        <p>
+          Los datos necesarios para crear y mantener tu cuenta, gestionar una reserva, verificar un
+          pago, controlar un pase o atender una solicitud se utilizan para esas funciones y con la
+          base jurídica que corresponda. La seguridad y prevención del fraude requieren tratar
+          información pertinente de acceso, operaciones y evidencias; no justifican recopilar datos
+          sin límite.
+        </p>
+        <p>
+          Las fotos de perfil, publicaciones, adjuntos, preferencias de alertas y ubicación para
+          recomendaciones son opcionales. Si no facilitas un dato indispensable para una operación,
+          esa operación puede no completarse; esto debe explicarse al solicitarlo. Rechazar
+          ubicación no impide explorar sedes por ciudad o distrito.
+        </p>
+        <p>
+          Aceptar los términos no equivale a autorizar publicidad ni a consentir cualquier
+          tratamiento futuro. Las finalidades adicionales que requieran consentimiento deberán
+          ofrecerse de forma separada, informada y revocable. No se contempla vender tus datos ni
+          publicar documentos de verificación.
+        </p>
+      </section>
+      <section class="legal-section" id="privacidad-publico">
+        <h2>4. Qué pueden ver otras personas</h2>
+        <p>
+          Tu nombre público, identificador, foto y contenido del perfil pueden mostrarse a otros
+          usuarios según las funciones y audiencia disponibles. No incluyas en publicaciones
+          públicas tu documento de identidad, dirección privada, datos bancarios ni información de
+          otra persona sin autorización.
+        </p>
+        <p>
+          Los mensajes se dirigen a sus participantes y cuentan con controles de acceso, pero
+          <strong>no tienen cifrado de extremo a extremo</strong>. El servicio y el personal
+          autorizado pueden tratar su contenido cuando sea necesario para operar la función, atender
+          una incidencia o investigar un reporte, conforme a los controles aplicables.
+        </p>
+        <p>
+          La sede y su personal autorizado reciben los datos necesarios para cumplir la reserva y
+          verificar el ingreso. Quien recibe un pase o archivo compartido puede conservarlo o
+          reenviarlo. Un bloqueo o borrado no garantiza retirar copias que ya estén fuera del
+          control de Canchero.
+        </p>
+      </section>
+      <section class="legal-section" id="privacidad-ubicacion">
+        <h2>5. Ubicación aproximada y mapas</h2>
+        <p>
+          «Buscar cerca de mí» solicita permiso al navegador solo cuando pulsas esa opción. Se pide
+          una lectura sin alta precisión y se redondea a una cuadrícula de 0,1 grados antes de
+          conservarla en memoria. El resultado identifica una zona amplia; puede no coincidir con tu
+          ciudad real y no se usa para comprobar tu domicilio.
+        </p>
+        <p>
+          Esa preferencia no se guarda en tu cuenta ni en el almacenamiento persistente del
+          navegador. Puedes quitarla desde el control de ubicación y gestionar el permiso desde tu
+          navegador. Si no lo autorizas, puedes utilizar filtros manuales.
+        </p>
+        <p>
+          Los mapas cargan imágenes cartográficas de OpenStreetMap. Al mostrarlas, el proveedor
+          recibe peticiones de la zona del mapa y datos de conexión; quitar la ubicación no elimina
+          las peticiones que ya se realizaron. La ruta a una sede puede abrir un servicio externo de
+          mapas.
+        </p>
+        <p>
+          La ubicación y evidencias de una cancha solicitadas durante la verificación de un dueño
+          tienen una finalidad distinta: comprobar el establecimiento. Ese proceso debe informar sus
+          datos requeridos antes del envío.
+        </p>
+      </section>
+      <section class="legal-section" id="privacidad-proveedores">
+        <h2>6. Proveedores, destinatarios y transferencias</h2>
+        <div class="legal-table-wrap">
+          <table>
+            <caption>
+              Servicios contemplados en la arquitectura actual
+            </caption>
+            <thead>
+              <tr>
+                <th>Servicio</th>
+                <th>Función y datos relacionados</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Supabase</td>
+                <td>
+                  Autenticación con Google, base de datos, archivos y eventos en tiempo real, según
+                  la configuración utilizada.
+                </td>
+              </tr>
+              <tr>
+                <td>Render y Vercel</td>
+                <td>
+                  Ejecución de la API y entrega de la web, con datos técnicos de las peticiones.
+                </td>
+              </tr>
+              <tr>
+                <td>Mercado Pago</td>
+                <td>
+                  Procesamiento del pago, prevención de fraude y comunicación de su estado. Aplica
+                  también su propia información de privacidad.
+                </td>
+              </tr>
+              <tr>
+                <td>Google</td>
+                <td>Inicio de sesión si lo eliges y mapas externos si abres una ruta.</td>
+              </tr>
+              <tr>
+                <td>OpenStreetMap</td>
+                <td>Entrega de la cartografía correspondiente a la zona visualizada.</td>
+              </tr>
+              <tr>
+                <td>Correo y diagnóstico, cuando estén activados</td>
+                <td>
+                  Integraciones de correo transaccional con Brevo o Resend y diagnóstico de errores
+                  con Sentry. El proveedor activo y su ubicación deben confirmarse para la versión
+                  publicada.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Estos servicios pueden implicar tratamiento fuera del Perú. Antes de publicar deben
+          documentarse los destinatarios efectivos, países o regiones pertinentes y garantías
+          aplicables. Esta política no presume que toda la información se aloja en Perú ni que un
+          proveedor tiene acceso irrestricto a todos los datos.
+        </p>
+        <p>
+          También pueden comunicarse datos necesarios a autoridades cuando exista una obligación o
+          requerimiento válido. Debe limitarse la información al fin que justifica esa comunicación.
+        </p>
+      </section>
+      <section class="legal-section" id="privacidad-seguridad">
+        <h2>7. Pagos, documentos y protección de la información</h2>
+        <p>
+          Los campos seguros de tarjeta envían los datos al procesador. Canchero gestiona el token o
+          referencia y el resultado de la operación; no está diseñado para almacenar el número
+          completo de tarjeta ni el CVV. No envíes esos datos por chat ni como adjunto a un reclamo.
+        </p>
+        <p>
+          Los documentos de verificación requieren almacenamiento privado, acceso autorizado y las
+          medidas de cifrado, análisis de archivos y auditoría previstas para ese flujo. La
+          configuración del despliegue debe verificarse antes de admitir documentos reales;
+          describir estas medidas no constituye una certificación de seguridad absoluta.
+        </p>
+        <p>
+          Se limita el acceso según funciones y permisos. En el diagnóstico de errores se procura
+          omitir contenidos de formularios, credenciales y mensajes. Si detectas acceso indebido,
+          utiliza los canales de atención publicados sin adjuntar contraseñas ni códigos de acceso.
+        </p>
+      </section>
+      <section class="legal-section" id="privacidad-conservacion">
+        <h2>8. Durante cuánto tiempo se conservan</h2>
+        <p>
+          Los datos de cuenta se conservan mientras sean necesarios para mantenerla y prestar las
+          funciones solicitadas. Los registros de reservas, pagos, reclamos y prevención de fraude
+          pueden necesitar conservación adicional por obligaciones o controversias justificadas; no
+          deben reutilizarse para otras finalidades incompatibles.
+        </p>
+        <p>
+          Los documentos de verificación tienen un mecanismo de vencimiento y eliminación
+          programada. El plazo efectivo, sus excepciones justificadas y los ciclos de copias de
+          seguridad están
+          <strong>pendientes de definición y validación para la versión pública</strong>; no se
+          ofrece un borrado instantáneo o una conservación ilimitada.
+        </p>
+        <p>
+          Las publicaciones o mensajes pueden seguir siendo necesarios para sus destinatarios, una
+          incidencia o una obligación aplicable. Las solicitudes de eliminación deben evaluar esos
+          motivos y explicar la información que, de forma excepcional, deba conservarse y durante
+          cuánto tiempo.
+        </p>
+      </section>
+      <section class="legal-section" id="privacidad-dispositivo">
+        <h2>9. Sesiones y almacenamiento en el dispositivo</h2>
+        <p>
+          La web utiliza almacenamiento del navegador para la sesión, preferencias como el tema y
+          ciertos datos de funcionamiento. La permanencia de la sesión depende de la opción elegida
+          y de los controles de seguridad. En equipos compartidos, cierra sesión al terminar.
+        </p>
+        <p>
+          Limpiar el almacenamiento puede cerrar la sesión o restablecer preferencias; no borra
+          automáticamente los registros del servidor. Los permisos del navegador para ubicación o
+          notificaciones pueden retirarse desde sus ajustes. Las comunicaciones operativas de una
+          reserva se distinguen de las alertas opcionales que decidas activar.
+        </p>
+      </section>
+      <section class="legal-section" id="privacidad-derechos">
+        <h2>10. Tus derechos y cómo solicitarlos</h2>
+        <p>
+          Puedes solicitar acceso a tus datos y conocer cómo se tratan, corregir información
+          incorrecta, pedir su cancelación cuando corresponda y oponerte a tratamientos en los
+          supuestos previstos. También puedes retirar un consentimiento sin que ello vuelva ilícito
+          el tratamiento realizado válidamente con anterioridad.
+        </p>
+        <p>
+          En <a routerLink="/cuenta">Mi cuenta</a> puedes modificar los campos habilitados y
+          descargar la exportación disponible de perfil, preferencias y reservas. Esa descarga no
+          debe presentarse como una copia íntegra de todos los registros. La opción actual de
+          desvinculación local cierra la sesión;
+          <strong>no elimina por sí misma tu cuenta ni los datos del servidor</strong>.
+        </p>
+        <p>
+          El canal formal para solicitudes de privacidad debe completarse antes de publicar.
+          Mientras se prepara, el <a routerLink="/ayuda">Centro de Ayuda</a> sirve como orientación
+          y no reemplaza un canal formal aún no definido. Una solicitud debe describir el derecho y
+          la información necesaria para localizar la cuenta; la identidad debe comprobarse de forma
+          proporcional, sin exigir públicamente copias de documentos.
+        </p>
+        <p>
+          El responsable debe atender los derechos conforme a los plazos y reglas aplicables,
+          justificar cualquier limitación y permitir acudir a la Autoridad Nacional de Protección de
+          Datos Personales. La atención de derechos de datos no debe confundirse con un reclamo
+          comercial.
+        </p>
+      </section>
+      <section class="legal-section" id="privacidad-menores">
+        <h2>11. Protección de menores y cambios de esta política</h2>
+        <p>
+          Los datos de menores requieren un tratamiento adecuado a su edad, a su interés superior y
+          a las autorizaciones legalmente exigibles. No se presume autorización por disponer de un
+          correo electrónico. Los representantes pueden solicitar orientación o ejercer los derechos
+          que correspondan, con verificación proporcional de su relación con el menor.
+        </p>
+        <p>
+          No se deben solicitar a menores datos innecesarios sobre su familia ni usar la mensajería
+          para obtener documentos o datos de pago. Los avisos y solicitudes de consentimiento deben
+          estar redactados en lenguaje comprensible.
+        </p>
+        <p>
+          La política debe indicar su versión y fecha de actualización. Nuevas finalidades,
+          destinatarios o cambios relevantes deberán informarse previamente y requerir el
+          consentimiento adicional que corresponda. No se presume aceptación de publicidad por
+          seguir navegando.
+        </p>
+      </section>
+      <section class="legal-section legal-sources">
+        <h2>Referencias oficiales</h2>
+        <p>Fuentes consultadas para preparar esta versión:</p>
+        <ul>
+          <li>
+            <a
+              href="https://www.gob.pe/institucion/anpd/normas-legales/2018427-29733-2011"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Ley N.° 29733, Ley de Protección de Datos Personales</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://www.gob.pe/institucion/anpd/normas-legales/6554453-n-016-2024-jus"
+              target="_blank"
+              rel="noopener noreferrer"
+              >D.S. N.° 016-2024-JUS, Reglamento de la Ley N.° 29733</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://www.gob.pe/9270-que-son-los-derechos-arco"
+              target="_blank"
+              rel="noopener noreferrer"
+              >ANPD: derechos de acceso, rectificación, cancelación y oposición</a
+            >
+          </li>
+        </ul>
+      </section>
+      <footer class="legal-footer-links">
+        <a mat-stroked-button routerLink="/registro">Volver al registro</a
+        ><a mat-stroked-button routerLink="/terminos">Términos y condiciones</a
+        ><a mat-stroked-button routerLink="/libro-reclamaciones">Libro de Reclamaciones</a>
+      </footer>
+    }
   </article>
 </div>
