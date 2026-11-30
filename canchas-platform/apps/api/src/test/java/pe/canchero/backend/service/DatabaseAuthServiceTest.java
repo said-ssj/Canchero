@@ -232,6 +232,23 @@ class DatabaseAuthServiceTest {
         assertEquals("cliente",service.currentUser(owner).orElseThrow().rol());
     }
 
+    @Test
+    void legacyOwnerCreatedBeforeCutoffEntersPanelDirectlyWithoutVerification() throws Exception {
+        jdbc.execute("alter table usuario add column if not exists feccre timestamp with time zone default current_timestamp");
+        jdbc.update("insert into rol values (3,'dueno','A')");
+        UUID legacyOwner = UUID.randomUUID();
+        // Creado antes de la fecha de corte
+        jdbc.update("insert into usuario (id_usuario,id_rol,nombre,correo,password_hash,estado,feccre) values (?,3,'Dueno Antiguo','antiguo@canchero.pe',?,'A',?)",
+                legacyOwner, PasswordUtil.hash("unit-test-only-password"), java.sql.Timestamp.from(java.time.Instant.parse("2026-11-20T12:00:00Z")));
+        var token = service.login(new LoginRequest("antiguo@canchero.pe", "unit-test-only-password")).orElseThrow();
+        assertEquals("dueno", token.user().rol());
+        assertFalse(token.user().verificacionDuenoRequerida());
+        assertEquals("dueno", service.currentUser(legacyOwner).orElseThrow().rol());
+        assertFalse(service.currentUser(legacyOwner).orElseThrow().verificacionDuenoRequerida());
+        assertTrue(OwnerApprovalPolicy.approved(jdbc, legacyOwner));
+        assertFalse(OwnerApprovalPolicy.unapprovedStoredOwner(jdbc, legacyOwner));
+    }
+
     @org.springframework.web.bind.annotation.RestController
     static class PanelProbe {
         @org.springframework.web.bind.annotation.GetMapping("/api/cash/approval-probe")
