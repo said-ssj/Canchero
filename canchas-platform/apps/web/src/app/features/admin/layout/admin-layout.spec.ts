@@ -113,12 +113,14 @@ describe('AdminLayout', () => {
   });
 
   it('debe alternar la barra lateral desktop y mobile', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
     expect(component.sidebarCollapsed()).toBe(false);
     component.toggleSidebar();
     expect(component.sidebarCollapsed()).toBe(true);
     component.toggleSidebar();
     expect(component.sidebarCollapsed()).toBe(false);
 
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 500 });
     expect(component.mobileSidebarOpen()).toBe(false);
     component.toggleMobileSidebar();
     expect(component.mobileSidebarOpen()).toBe(true);
