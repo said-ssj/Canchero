@@ -288,6 +288,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/superadmin/audit/platform-audit').then((m) => m.PlatformAudit),
       },
+      {
+        path: 'terminos',
+        loadComponent: () =>
+          import('./features/superadmin/terms/terms-editor').then((m) => m.TermsEditorComponent),
+      },
     ],
   },
   {

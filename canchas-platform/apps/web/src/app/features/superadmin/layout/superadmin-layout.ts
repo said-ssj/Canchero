@@ -63,6 +63,11 @@ export class SuperadminLayout {
           label: 'Verificación de dueños',
           icon: 'verified_user',
         },
+        {
+          route: '/superadmin/terminos',
+          label: 'Términos y condiciones',
+          icon: 'description',
+        },
       ],
     },
     {

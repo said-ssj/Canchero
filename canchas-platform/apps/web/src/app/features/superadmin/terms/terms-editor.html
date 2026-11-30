@@ -1,0 +1,93 @@
+<div class="terms-editor-container">
+  <header class="terms-editor-header">
+    <div class="header-titles">
+      <h1>Términos y condiciones de la plataforma</h1>
+      <p>
+        Edita el contenido legal oficial y la versión vigente que aceptan los usuarios y dueños.
+      </p>
+    </div>
+    <div class="header-actions">
+      <a
+        routerLink="/terminos"
+        target="_blank"
+        class="btn btn-secondary"
+        title="Ver vista pública de términos"
+      >
+        Ver público
+      </a>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="saving() || loading()"
+        (click)="saveTerms()"
+      >
+        {{ saving() ? 'Guardando...' : 'Guardar cambios' }}
+      </button>
+    </div>
+  </header>
+
+  @if (feedbackMessage()) {
+    <div
+      class="banner-alert"
+      [class.success]="feedbackType() === 'success'"
+      [class.error]="feedbackType() === 'error'"
+    >
+      {{ feedbackMessage() }}
+    </div>
+  }
+
+  <div class="editor-card">
+    <div class="editor-meta-row">
+      <div class="form-group version-group">
+        <label for="terms-version" class="form-label">Versión del documento</label>
+        <input
+          id="terms-version"
+          type="text"
+          class="input-text"
+          [value]="version()"
+          (input)="onVersionChange($event)"
+          placeholder="Ej: 2026-11-30"
+        />
+      </div>
+
+      @if (lastUpdated()) {
+        <div class="meta-info">
+          Última actualización: <strong>{{ lastUpdated() | date: 'medium' }}</strong>
+          @if (updatedBy()) {
+            por <strong>{{ updatedBy() }}</strong>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="tabs-bar">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab() === 'edit'"
+        (click)="activeTab.set('edit')"
+      >
+        Edición (HTML / Texto)
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab() === 'preview'"
+        (click)="activeTab.set('preview')"
+      >
+        Vista previa
+      </button>
+    </div>
+
+    @if (activeTab() === 'edit') {
+      <textarea
+        class="editor-textarea"
+        [value]="content()"
+        (input)="onContentChange($event)"
+        placeholder="Redacta o pega el contenido HTML de los términos y condiciones..."
+      ></textarea>
+    } @else {
+      <div class="preview-pane" [innerHTML]="content()"></div>
+    }
+  </div>
+</div>
