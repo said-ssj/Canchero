@@ -109,6 +109,8 @@ public class ApiAuthorizationInterceptor implements HandlerInterceptor {
             return true;
         if ("POST".equalsIgnoreCase(method) && "/api/tournaments/interest".equals(path))
             return true;
+        if ("GET".equalsIgnoreCase(method) && "/api/terms".equals(path))
+            return true;
         return false;
     }
 
