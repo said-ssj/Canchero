@@ -7,7 +7,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import pe.canchero.backend.service.TermsService;
 import pe.canchero.backend.web.dto.AuthUserDto;
+import pe.canchero.backend.web.dto.LegalDocumentResponse;
 import pe.canchero.backend.web.dto.TermsResponse;
+import pe.canchero.backend.web.dto.UpdateLegalDocumentRequest;
 import pe.canchero.backend.web.dto.UpdateTermsRequest;
 
 @RestController
@@ -27,6 +29,19 @@ public class TermsController {
     @PutMapping
     public TermsResponse updateTerms(@Valid @RequestBody UpdateTermsRequest request, HttpServletRequest httpRequest) {
         return service.updateTerms(request, actor(httpRequest));
+    }
+
+    @GetMapping("/document/{tipo}")
+    public LegalDocumentResponse getDocument(@PathVariable String tipo) {
+        return service.getDocument(tipo);
+    }
+
+    @PutMapping("/document/{tipo}")
+    public LegalDocumentResponse updateDocument(
+            @PathVariable String tipo,
+            @Valid @RequestBody UpdateLegalDocumentRequest request,
+            HttpServletRequest httpRequest) {
+        return service.updateDocument(tipo, request, actor(httpRequest));
     }
 
     private AuthUserDto actor(HttpServletRequest request) {
