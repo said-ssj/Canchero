@@ -84,7 +84,7 @@ class VenueAlertsPhase8PostgresTest {
         context.registerBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(jdbc.getDataSource()));
         context.registerBean(VenueAlertService.class, () -> new VenueAlertService(jdbc, alertProps, FIXED_CLOCK));
         context.registerBean(VenueService.class, () -> new VenueService(jdbc, FIXED_CLOCK, context.getBean(VenueAlertService.class)));
-        context.registerBean(BookingService.class, () -> new BookingService(jdbc, context.getBean(VenueService.class), FIXED_CLOCK, context.getBean(VenueAlertService.class)));
+        context.registerBean(BookingService.class, () -> new BookingService(jdbc, context.getBean(VenueService.class), Clock.offset(FIXED_CLOCK, java.time.Duration.ofDays(-1)), context.getBean(VenueAlertService.class)));
         context.registerBean(VenueHoursService.class, () -> new VenueHoursService(jdbc, context.getBean(VenueAlertService.class)));
         context.refresh();
 

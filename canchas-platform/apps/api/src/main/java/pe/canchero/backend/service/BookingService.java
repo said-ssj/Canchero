@@ -173,6 +173,7 @@ public class BookingService extends JdbcSupport {
         }
 
         LocalDate fecha = parseDate(request.fecha());
+        validateBookingWindow(fecha, authUser.rol());
         NormalizedSlotRange slotRange = resolveAndValidateSlotRange(request.horario(), request.hours());
         String effectiveIdempotencyKey = sanitizeIdempotencyKey(
                 idempotencyKeyHeader != null && !idempotencyKeyHeader.isBlank()
@@ -363,6 +364,23 @@ public class BookingService extends JdbcSupport {
         return result;
     }
 
+    /** Días hacia adelante que un jugador puede reservar y horas mínimas para cancelar (normal / Premium). */
+    static final int DIAS_ANTICIPACION = 14;
+    static final int DIAS_ANTICIPACION_PREMIUM = 30;
+    static final int HORAS_CANCELACION = 24;
+    static final int HORAS_CANCELACION_PREMIUM = 6;
+
+    /** El personal de la sede registra reservas presenciales sin límite; el jugador, según su plan. */
+    private void validateBookingWindow(LocalDate fecha, String rol) {
+        if (Roles.canEnterPanel(rol)) return;
+        int dias = Roles.isPremium(rol) ? DIAS_ANTICIPACION_PREMIUM : DIAS_ANTICIPACION;
+        if (fecha.isAfter(LocalDate.now(clock.withZone(LIMA_ZONE)).plusDays(dias))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Puedes reservar hasta con " + dias + " días de anticipación."
+                            + (Roles.isPremium(rol) ? "" : " Con Premium, hasta " + DIAS_ANTICIPACION_PREMIUM + " días."));
+        }
+    }
+
     public Optional<BookingResponse> cancelBooking(int id, AuthUserDto authUser) {
         if (authUser == null || authUser.id() == null || authUser.id().isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debes iniciar sesión para cancelar una reserva.");
@@ -419,6 +437,17 @@ public class BookingService extends JdbcSupport {
         Object currentStatusObj = row.get("id_estado_reserva");
         if (currentStatusObj != null && ((Number) currentStatusObj).intValue() == cancelStatusId) {
             return getBookingById(id);
+        }
+        if (!isAdmin && !isVenueOwner && fechaReserva != null && horaInicio != null) {
+            int horas = Roles.isPremium(rol) ? HORAS_CANCELACION_PREMIUM : HORAS_CANCELACION;
+            LocalDateTime limite = fechaReserva.atTime(horaInicio).minusHours(horas);
+            if (LocalDateTime.now(clock.withZone(LIMA_ZONE)).isAfter(limite)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Solo puedes cancelar hasta " + horas + " horas antes del partido."
+                                + (Roles.isPremium(rol) ? "" : " Con Premium puedes cancelar hasta "
+                                + HORAS_CANCELACION_PREMIUM + " horas antes.")
+                                + " Comunícate con la sede para otros cambios.");
+            }
         }
 
         Optional<BookingResponse> result = updateBookingStatus(id, cancelStatusId);

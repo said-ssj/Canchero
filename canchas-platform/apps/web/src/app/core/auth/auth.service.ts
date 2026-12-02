@@ -390,6 +390,10 @@ export class AuthService {
         return 'operador';
       case 'caja':
         return 'caja';
+      case 'userpremium':
+      case 'user_premium':
+      case 'premium':
+        return 'userPremium';
       default:
         return 'cliente';
     }

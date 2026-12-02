@@ -15,6 +15,7 @@ public final class Roles {
     private static final Set<String> OWNER = Set.of("dueno", "owner", "propietario");
     /** Coinciden con rol_sede.codigo; "administrador" se acepta como alias de admin. */
     private static final Set<String> VENUE_STAFF = Set.of("admin", "administrador", "cajero", "almacen", "ayudante");
+    private static final Set<String> PREMIUM = Set.of("userpremium", "user_premium", "premium");
 
     private Roles() {}
 
@@ -32,6 +33,11 @@ public final class Roles {
 
     public static boolean isVenueStaff(String rol) {
         return VENUE_STAFF.contains(normalize(rol));
+    }
+
+    /** Jugador con plan Premium: más anticipación para reservar y cancelación más flexible. */
+    public static boolean isPremium(String rol) {
+        return PREMIUM.contains(normalize(rol));
     }
 
     /** Puede entrar al panel de gestión; qué sedes y acciones se decide sede por sede. */

@@ -3,6 +3,7 @@ export type UserRole =
   | 'OWNER'
   | 'dueno'
   | 'cliente'
+  | 'userPremium'
   | 'operador'
   | 'admin'
   | 'superadmin'

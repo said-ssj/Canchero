@@ -1,8 +1,21 @@
 <div class="account-page">
   <!-- Cabecera -->
   <header class="account-header">
-    <h1>Mi cuenta</h1>
+    <h1>
+      Mi cuenta
+      @if (user()?.rol === 'userPremium') {
+        <span class="premium-badge">
+          <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+          Premium
+        </span>
+      }
+    </h1>
     <p>Administra tus datos personales, preferencias de notificación, apariencia y seguridad.</p>
+    @if (user()?.rol === 'userPremium') {
+      <p class="premium-perks">
+        Tus beneficios: reservas hasta 30 días antes y cancelación hasta 6 horas antes del partido.
+      </p>
+    }
   </header>
 
   <!-- Pestañas de Navegación por URL -->

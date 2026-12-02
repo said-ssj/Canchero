@@ -163,7 +163,7 @@ class BookingAuthorizationIsolationTest {
         booking1Id = 1;
         jdbc.update("""
                 insert into reserva (id_reserva, id_cliente, id_cancha, id_estado_reserva, id_usuario, fecha_reserva, hora_inicio, hora_fin, monto_total, adelanto, saldo, codigo_pase, estado)
-                values (1, ?, 101, 1, ?, '2026-10-25', '10:00:00', '11:00:00', 100.0, 100.0, 0.0, 'PASE-001', 'A')
+                values (1, ?, 101, 1, ?, '2099-10-25', '10:00:00', '11:00:00', 100.0, 100.0, 0.0, 'PASE-001', 'A')
                 """, player1Id, player1Id);
 
         // Booking 2: Sede 20 (Owner A), Player 2, status 2 (Confirmada)

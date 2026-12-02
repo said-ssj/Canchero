@@ -9,6 +9,21 @@ const WEB_ROOT = path.resolve(__dirname, '..');
 const SRC_ROOT = path.join(WEB_ROOT, 'src');
 const FONTS_DIR = path.join(WEB_ROOT, 'public', 'fonts');
 const FONTS_CSS_PATH = path.join(SRC_ROOT, 'styles', 'fonts.css');
+const INDEX_HTML_PATH = path.join(SRC_ROOT, 'index.html');
+
+/** El preload debe pedir la misma URL (con ?v=) que @font-face; si no, la fuente se descarga dos veces. */
+export function syncPreloadVersions(html, css) {
+  return html.replace(/href="(\/fonts\/[\w.-]+\.woff2)(?:\?v=[0-9a-f]+)?"/g, (match, file) => {
+    const versioned = css.match(new RegExp(`url\\('(${file.replace(/[.]/g, '\\.')}\\?v=[0-9a-f]+)'\\)`));
+    return versioned ? `href="${versioned[1]}"` : match;
+  });
+}
+
+function writeFontsCss(css) {
+  fs.writeFileSync(FONTS_CSS_PATH, css, 'utf8');
+  const html = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+  fs.writeFileSync(INDEX_HTML_PATH, syncPreloadVersions(html, css), 'utf8');
+}
 
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
@@ -173,7 +188,7 @@ async function main() {
   font-display: swap;
   src: url('/fonts/material-symbols-outlined-subset.woff2?v=${version}') format('woff2');
 }`).replace(/\(\d+ subsetted icons\)/, `(${icons.length} subsetted icons)`);
-    fs.writeFileSync(FONTS_CSS_PATH, updated, 'utf8');
+    writeFontsCss(updated);
     console.log(`Material Symbols synced (${icons.length} icons); text fonts preserved.`);
     return;
   }
@@ -239,7 +254,7 @@ async function main() {
 }
 `;
 
-  fs.writeFileSync(FONTS_CSS_PATH, generatedCss, 'utf8');
+  writeFontsCss(generatedCss);
   console.log(
     `Fonts synced: Plus Jakarta Sans (${(jakartaBytes / 1024).toFixed(1)} KB), ` +
       `Outfit (${(outfitBytes / 1024).toFixed(1)} KB), ` +

@@ -127,6 +127,13 @@
                     Esta semana
                   </button>
                   <span class="week-range" aria-live="polite">{{ weekLabelText() }}</span>
+                  @if (!canGoNextWeek()) {
+                    <span class="week-range">
+                      Reservas hasta {{ maxBookingDays() }} días antes{{
+                        maxBookingDays() < 30 ? ' · 30 con Premium' : ''
+                      }}
+                    </span>
+                  }
                 </div>
                 <button
                   mat-icon-button
@@ -134,6 +141,7 @@
                   type="button"
                   class="btn icon-only week-arrow"
                   (click)="nextWeek()"
+                  [disabled]="!canGoNextWeek()"
                   matTooltip="Semana siguiente"
                   aria-label="Semana siguiente"
                 >
@@ -607,8 +615,11 @@
                   <h3>Condiciones visibles antes de pagar</h3>
                   <ul>
                     <li>
-                      <strong>Cancelación y reprogramación:</strong> gratis hasta 24 horas antes del
-                      partido <em>(propuesta sujeta a revisión legal)</em>.
+                      <strong>Cancelación y reprogramación:</strong> gratis hasta
+                      {{ cancelHours() }} horas antes del partido{{
+                        cancelHours() > 6 ? ' (6 horas con Premium)' : ''
+                      }}
+                      <em>(propuesta sujeta a revisión legal)</em>.
                     </li>
                     <li>
                       <strong

@@ -780,7 +780,18 @@ export class Checkout {
     }
   }
 
+  /** Mismas reglas que BookingService: 14 días de anticipación, 30 con Premium. */
+  private readonly isPremium = computed(() => this.currentUser()?.rol === 'userPremium');
+  protected readonly maxBookingDays = computed(() => (this.isPremium() ? 30 : 14));
+  protected readonly cancelHours = computed(() => (this.isPremium() ? 6 : 24));
+  protected readonly canGoNextWeek = computed(
+    () =>
+      this.getDaysForWeek(this.weekOffset() + 1)[0].dateStr <=
+      getLimaDate(new Date(Date.now() + this.maxBookingDays() * 86_400_000)),
+  );
+
   protected nextWeek(): void {
+    if (!this.canGoNextWeek()) return;
     this.setWeekOffset(this.weekOffset() + 1);
   }
 

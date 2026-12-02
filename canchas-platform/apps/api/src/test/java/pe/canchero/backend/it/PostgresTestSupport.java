@@ -30,7 +30,7 @@ import java.util.UUID;
 public final class PostgresTestSupport {
 
     public static final ZoneId LIMA = ZoneId.of("America/Lima");
-    public static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-22T19:30:00Z"), LIMA);
+    public static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-21T19:30:00Z"), LIMA); // >24 h antes de BOOKING_DATE: el jugador aún puede cancelar
     public static final String BOOKING_DATE = "2026-10-23";
     public static final String BOOKING_SLOT = "10:00 - 11:00";
     public static final double BOOKING_TOTAL = 90.0;

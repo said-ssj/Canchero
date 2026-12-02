@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { collectAppIcons } from './sync-fonts.mjs';
+import { collectAppIcons, syncPreloadVersions } from './sync-fonts.mjs';
 
 test('includes every current weather condition in the local font request', () => {
   const icons = collectAppIcons();
@@ -32,4 +32,13 @@ test('collects conditional icon branches without collecting conditions or visibl
     assert.ok(path.resolve(directory).startsWith(path.resolve(prefix)));
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('el preload usa la misma URL versionada que @font-face', () => {
+  const css = "src: url('/fonts/a-b.woff2?v=abc123') format('woff2');";
+  const html = '<link rel="preload" href="/fonts/a-b.woff2" /><link href="/fonts/otra.woff2?v=111" />';
+  assert.equal(
+    syncPreloadVersions(html, css),
+    '<link rel="preload" href="/fonts/a-b.woff2?v=abc123" /><link href="/fonts/otra.woff2?v=111" />',
+  );
 });
