@@ -78,6 +78,34 @@ Resultado del 19/11/2026: las 10 páginas públicas pasaron sin errores JS, en e
 
 **Automático.** `PSI_API_KEY=... node scripts/rendimiento.mjs pagespeed` genera la misma tabla que Lighthouse. Sin clave, la cuota anónima de Google está agotada (error 429). Para crear la clave: Google Cloud Console → habilitar *PageSpeed Insights API* → Credenciales → *Crear clave de API*. Es gratis.
 
+### Resultado medido (manual, 19/11/2026 14:48, inicio `/`, Móvil)
+
+Lighthouse 13.6.0, Moto G Power emulado, 4G lenta. Datos de campo: *No hay datos* (poco tráfico), así que solo hay laboratorio.
+
+| Rendimiento | Accesibilidad | Prácticas recomendadas | SEO | Navegación agéntica |
+| --- | --- | --- | --- | --- |
+| 72 | 95 | 96 | 100 | 2/4 |
+
+| Métrica | Valor |
+| --- | --- |
+| First Contentful Paint | 0,8 s |
+| Largest Contentful Paint | **16,4 s** |
+| Total Blocking Time | 0 ms |
+| Cumulative Layout Shift | 0 |
+| Speed Index | 4,6 s |
+
+Hallazgos principales (carga total 3002 KiB):
+
+1. **Fuente de íconos de 2,3 MB.** `index.html` carga *Material Symbols Outlined* con todos los ejes variables (`opsz,wght,FILL,GRAD`), y Google entrega la fuente completa (2321 KiB), aunque la app usa unas pocas decenas de íconos. Es el 77 % de los bytes de la página y la causa principal del LCP alto: el contenido espera a la fuente. Mejora posible: pedir solo los íconos usados (`&icon_names=...`) o fijar ejes.
+2. **Imagen del hero sobredimensionada.** `IMAGEN_FUTBOL.webp` pesa 265 KiB y es más grande de lo que se muestra; ahorro estimado 120 KiB con imágenes adaptables (`srcset`).
+3. **Cadena de peticiones críticas de 3,1 s.** La portada espera `main.js` → chunk → llamadas a la API en Render (`/api/venues`, `/api/catalog/*`) y a Supabase antes de pintar.
+4. **JS/CSS sin usar.** ~134 KiB de JavaScript y ~15 KiB de CSS no usados en la primera vista.
+5. **Accesibilidad 95.** Hay un par de colores de texto/fondo con contraste insuficiente.
+6. **Prácticas 96.** Errores en la consola del navegador durante la carga.
+7. **Navegación agéntica 2/4** (categoría experimental): `llms.txt` no contiene enlaces, y PageSpeed recibió HTML en lugar de JSON al pedir `ai-catalog.json`.
+
+Comparado con Lighthouse local (móvil 66–80), el 72 de PageSpeed está dentro del mismo rango.
+
 ## 5. Respaldos (backups)
 
 Las migraciones de `docs/sql/` solo **recrean la estructura**, no los datos. El plan gratuito de Supabase no ofrece respaldos descargables ni restauración a un punto en el tiempo, así que los datos se respaldan con `pg_dump`:
