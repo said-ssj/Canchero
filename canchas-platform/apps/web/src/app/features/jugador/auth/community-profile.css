@@ -394,9 +394,9 @@ small {
   cursor: pointer;
 }
 .tabs button.active {
-  color: #27802d;
+  color: var(--color-brand-green, #27802d);
   font-weight: 700;
-  border-color: #27802d;
+  border-color: var(--color-brand-green, #27802d);
 }
 :host-context([data-theme='dark']) .tabs button.active {
   color: #4ade80;
@@ -1741,7 +1741,7 @@ body.dark-theme .composer-field .mat-mdc-floating-label {
 }
 
 .post-attachment-doc .doc-icon {
-  color: #27802d;
+  color: var(--color-brand-green, #27802d);
   font-size: 24px;
 }
 

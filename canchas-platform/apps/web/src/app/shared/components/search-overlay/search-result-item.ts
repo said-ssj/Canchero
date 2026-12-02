@@ -160,7 +160,7 @@ import { CanchaResult, PersonaResult, SedeResult, highlightParts } from '@core/m
         justify-content: center;
       }
       .sede-avatar {
-        background: #f1f5f9;
+        background: var(--color-surface-muted, #f8fafc);
         color: #15803d;
       }
       .cancha-avatar {

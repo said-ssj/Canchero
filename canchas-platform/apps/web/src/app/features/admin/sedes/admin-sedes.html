@@ -426,6 +426,36 @@
               </button>
             </div>
           </section>
+
+          <!-- Solo superadmin: visto bueno manual para Sedes destacadas -->
+          <section class="management-editor-section">
+            <h2><span>06</span>Verificación de la sede</h2>
+            <p class="muted">
+              Estado actual:
+              <strong>{{ sedeEnEdicion()?.verificada ? 'Verificada' : 'Sin verificar' }}</strong
+              >. Solo las sedes verificadas y con canchas disponibles aparecen en Sedes destacadas.
+            </p>
+            <div>
+              <button
+                type="button"
+                class="btn"
+                [class.primary]="!sedeEnEdicion()?.verificada"
+                [disabled]="verificando()"
+                (click)="cambiarVerificacion(!sedeEnEdicion()?.verificada)"
+              >
+                <span class="material-symbols-outlined icon" aria-hidden="true">{{
+                  sedeEnEdicion()?.verificada ? 'remove_moderator' : 'verified'
+                }}</span>
+                <span>{{
+                  verificando()
+                    ? 'Guardando…'
+                    : sedeEnEdicion()?.verificada
+                      ? 'Quitar verificación'
+                      : 'Verificar sede'
+                }}</span>
+              </button>
+            </div>
+          </section>
         }
 
         <!-- Acciones Inferiores del Editor -->

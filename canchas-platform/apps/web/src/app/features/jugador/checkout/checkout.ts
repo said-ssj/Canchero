@@ -1154,10 +1154,15 @@ export class Checkout {
         this.confirmError.set(
           serverMsg || 'Tu sesión ha expirado. Inicia sesión nuevamente para confirmar la reserva.',
         );
+      } else if (status === 0) {
+        // El servidor gratuito puede estar "despertando" o caído: no llegó ninguna respuesta.
+        this.confirmError.set(
+          'No hubo respuesta del servidor (puede estar iniciándose). Espera unos segundos e intenta nuevamente.',
+        );
       } else {
         this.confirmError.set(
           serverMsg ||
-            'No se pudo registrar la reserva en el servidor. Verifica tu conexión e intenta nuevamente.',
+            `No se pudo registrar la reserva en el servidor (código ${status ?? 'desconocido'}). Intenta nuevamente; si persiste, avisa al soporte con este código.`,
         );
       }
     } finally {

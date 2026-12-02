@@ -543,12 +543,12 @@
   border: 1px solid var(--color-border, #e2e8f0);
   border-radius: var(--radius-md, 8px);
   overflow: hidden;
-  background: #f8fafc;
+  background: var(--color-surface-muted, #f8fafc);
 }
 
 .map-bar-header {
   padding: 0.75rem 1rem;
-  background: #ffffff;
+  background: var(--color-surface, #ffffff);
   border-bottom: 1px solid var(--color-border, #e2e8f0);
   display: flex;
   align-items: center;

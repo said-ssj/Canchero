@@ -114,7 +114,7 @@
   font-size: 28px;
   width: 28px;
   height: 28px;
-  color: #27802d;
+  color: var(--color-brand-green, #27802d);
 }
 
 .view-subtitle {
@@ -140,7 +140,7 @@
 
 .action-btn-primary {
   font-weight: 600;
-  background-color: #27802d !important;
+  background-color: var(--color-brand-green, #27802d) !important;
   color: #ffffff !important;
   border-radius: 4px !important;
 }
@@ -303,7 +303,7 @@ mat-button-toggle,
 
 .chip-filter.active {
   background-color: var(--ink);
-  color: #ffffff;
+  color: var(--page, #ffffff);
   border-color: var(--ink);
 }
 
@@ -550,7 +550,7 @@ mat-button-toggle,
 }
 
 .modal-header h3 mat-icon {
-  color: #27802d;
+  color: var(--color-brand-green, #27802d);
 }
 
 .close-btn {

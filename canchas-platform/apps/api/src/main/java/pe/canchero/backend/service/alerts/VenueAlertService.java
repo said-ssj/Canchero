@@ -591,7 +591,8 @@ public class VenueAlertService extends JdbcSupport {
             String courtName) {
         if (!schemaReady() || playerUserId == null || fecha == null) return;
         try {
-            if (!isSubscribedToType(playerUserId, sedeId, TYPE_VENUE_CHANGES)) {
+            // Es la reserva del propio jugador: se avisa salvo que haya apagado este tipo en la sede.
+            if (hasOptedOut(playerUserId, sedeId, TYPE_VENUE_CHANGES)) {
                 return;
             }
             var venueOpt = findVenueTarget(sedeId);
@@ -744,14 +745,13 @@ public class VenueAlertService extends JdbcSupport {
                     join public.cancha c on c.id_cancha = r.id_cancha
                     join public.sede s on s.id_sede = c.id_sede
                     left join public.cliente cl on cl.id_cliente = r.id_cliente
-                    join public.sede_suscripciones sub
+                    left join public.sede_suscripciones sub
                         on sub.user_id = coalesce(r.id_usuario, cl.id_usuario)
                        and sub.sede_id = s.id_sede
                     where r.estado = 'A'
                       and er.estado = 'A'
                       and (lower(er.nombre) like '%confirm%' or lower(er.nombre) like '%aprob%')
-                      and sub.activa = true
-                      and ? = any(sub.tipos)
+                      and (sub.user_id is null or (sub.activa = true and ? = any(sub.tipos)))
                       and (r.fecha_reserva + r.hora_inicio) at time zone 'America/Lima' between ? and ?
                     """,
                     TYPE_BOOKING_REMINDER,
@@ -1005,10 +1005,11 @@ public class VenueAlertService extends JdbcSupport {
                 """, UUID.class, sedeId, tipo);
     }
 
-    private boolean isSubscribedToType(UUID userId, int sedeId, String tipo) {
+    /** Sin suscripción = avisos de sus propias reservas activos; con suscripción se respeta su elección. */
+    private boolean hasOptedOut(UUID userId, int sedeId, String tipo) {
         Integer count = jdbc.queryForObject("""
                 select count(*) from public.sede_suscripciones
-                where user_id = ? and sede_id = ? and activa = true and ? = any(tipos)
+                where user_id = ? and sede_id = ? and not (activa = true and ? = any(tipos))
                 """, Integer.class, userId, sedeId, tipo);
         return count != null && count > 0;
     }

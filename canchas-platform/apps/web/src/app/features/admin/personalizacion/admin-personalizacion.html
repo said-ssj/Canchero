@@ -50,7 +50,6 @@
           <div class="op-swatches" role="group" aria-label="Color de acento">
             @for (col of paletaColores; track col.hex) {
               <button
-                mat-stroked-button
                 type="button"
                 class="op-swatch"
                 [attr.data-brand-color]="col.hex"
@@ -58,7 +57,7 @@
                 [matTooltip]="col.nombre + ' (vista previa local)'"
                 (click)="seleccionarColorSwatch(col.hex, col.nombre)"
               >
-                <span [style.background]="col.hex" aria-hidden="true"></span>
+                <span class="op-swatch-dot" [style.background]="col.hex" aria-hidden="true"></span>
                 {{ col.nombre }}
               </button>
             }

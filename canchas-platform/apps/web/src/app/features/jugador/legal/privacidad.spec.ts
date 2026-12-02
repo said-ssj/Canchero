@@ -49,13 +49,16 @@ describe('PrivacyPage', () => {
 
   it('debe renderizar contenido dinámico cuando el backend provee HTML de privacidad', () => {
     (component as any).rawContent.set(
-      '<div id="privacy-custom">Políticas de privacidad dinámicas</div>',
+      '<h2>Políticas de privacidad dinámicas</h2><img src="x" onerror="alert(1)"><script>alert(2)</script>',
     );
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const elem = compiled.querySelector('#privacy-custom');
-    expect(elem).not.toBeNull();
-    expect(elem?.textContent).toContain('Políticas de privacidad dinámicas');
+    // Angular sanitiza: conserva el formato y quita scripts y manejadores de eventos.
+    expect(compiled.querySelector('h2')?.textContent).toContain(
+      'Políticas de privacidad dinámicas',
+    );
+    expect(compiled.querySelector('script')).toBeNull();
+    expect(compiled.querySelector('img')?.getAttribute('onerror')).toBeNull();
   });
 });

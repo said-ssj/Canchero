@@ -87,6 +87,19 @@ public class VenueController {
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse("Sede no encontrada")));
     }
 
+    public record VerificationRequest(boolean verificada) {}
+
+    @PutMapping("/{id}/verification")
+    public ResponseEntity<?> setVerification(@PathVariable int id, @RequestAttribute("auth.user") AuthUserDto user,
+            @RequestBody VerificationRequest request) {
+        if (!Roles.isSuperAdmin(user.rol())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse("Solo el superadministrador puede verificar sedes"));
+        }
+        return data.setVerification(id, request != null && request.verificada())
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse("Sede no encontrada")));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable int id, @RequestAttribute("auth.user") AuthUserDto user) {
         access.requirePermission(id, user, "sede.eliminar");

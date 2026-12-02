@@ -429,6 +429,19 @@ public class VenueService extends JdbcSupport {
         return updated == 0 ? Optional.empty() : getVenue(String.valueOf(venueId));
     }
 
+    /** Solo superadmin: da o retira el visto bueno manual a una sede (la muestra en "Sedes destacadas"). */
+    public Optional<VenueResponse> setVerification(int venueId, boolean verified) {
+        if (!hasVerificationColumn) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La base de datos no tiene la columna estado_verificacion");
+        }
+        int updated = jdbc.update("""
+                update sede set estado_verificacion = ?, verificada_en = case when ? then now() else null end,
+                       fecmod = now(), usmod = 'SUPERADMIN', pcmod = 'SPRING'
+                where id_sede = ? and estado = 'A'
+                """, verified ? "VERIFICADA" : "BORRADOR", verified, venueId);
+        return updated == 0 ? Optional.empty() : getVenue(String.valueOf(venueId));
+    }
+
     public boolean deleteVenue(String id) {
         return jdbc.update("""
                 update sede set estado = 'I', fecmod = now(), usmod = 'API', pcmod = 'SPRING'

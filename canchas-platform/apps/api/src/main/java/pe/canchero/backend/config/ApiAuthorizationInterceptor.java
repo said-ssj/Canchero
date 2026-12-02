@@ -111,6 +111,8 @@ public class ApiAuthorizationInterceptor implements HandlerInterceptor {
             return true;
         if ("GET".equalsIgnoreCase(method) && (path.equals("/api/terms") || path.startsWith("/api/terms/document/")))
             return true;
+        if ("GET".equalsIgnoreCase(method) && path.equals("/api/platform/theme"))
+            return true;
         return false;
     }
 

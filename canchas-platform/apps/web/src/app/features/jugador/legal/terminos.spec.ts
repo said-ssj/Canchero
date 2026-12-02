@@ -48,13 +48,14 @@ describe('TermsPage', () => {
 
   it('debe renderizar contenido dinámico cuando el backend provee HTML', () => {
     (component as any).rawContent.set(
-      '<div id="terms-custom">Términos dinámicos actualizados</div>',
+      '<h2>Términos dinámicos actualizados</h2><img src="x" onerror="alert(1)"><script>alert(2)</script>',
     );
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const elem = compiled.querySelector('#terms-custom');
-    expect(elem).not.toBeNull();
-    expect(elem?.textContent).toContain('Términos dinámicos actualizados');
+    // Angular sanitiza: conserva el formato y quita scripts y manejadores de eventos.
+    expect(compiled.querySelector('h2')?.textContent).toContain('Términos dinámicos actualizados');
+    expect(compiled.querySelector('script')).toBeNull();
+    expect(compiled.querySelector('img')?.getAttribute('onerror')).toBeNull();
   });
 });

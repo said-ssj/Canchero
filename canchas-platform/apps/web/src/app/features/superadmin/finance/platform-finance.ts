@@ -81,7 +81,7 @@ import {
       }
       .eyebrow {
         margin: 0;
-        color: #27802d;
+        color: var(--color-brand-green, #27802d);
         font-size: 11px;
         font-weight: 800;
         letter-spacing: 0.1em;
@@ -118,7 +118,7 @@ import {
         padding: 10px 14px;
         border: 0;
         border-radius: 5px;
-        background: #27802d;
+        background: var(--color-brand-green, #27802d);
         color: white;
         font-weight: 700;
         cursor: pointer;

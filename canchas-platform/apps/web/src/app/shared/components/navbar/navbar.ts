@@ -22,6 +22,7 @@ export interface UserMenuItem {
   isDivider?: boolean;
 }
 
+import { BrandingService } from '@core/theme/branding.service';
 @Component({
   imports: [
     CommonModule,
@@ -43,6 +44,7 @@ export interface UserMenuItem {
 })
 export class Navbar {
   private readonly auth = inject(AuthService);
+  protected readonly branding = inject(BrandingService);
   private readonly alerts = inject(VenueAlertsService);
   private readonly router = inject(Router);
   protected readonly unreadNotifications = this.alerts.unreadCount;

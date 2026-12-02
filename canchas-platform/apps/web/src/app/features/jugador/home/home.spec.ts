@@ -198,7 +198,7 @@ describe('Home - Fase 4: Sedes destacadas y buscador rápido en el hero', () => 
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('.featured-card-skeleton')).toHaveLength(3);
-    expect(el.textContent).not.toContain('Aún no hay sedes verificadas disponibles');
+    expect(el.textContent).not.toContain('Aún no hay sedes destacadas');
   });
 
   it('muestra estado vacío cuando no hay sedes verificadas y oculta sedes sin verificar', () => {
@@ -207,7 +207,7 @@ describe('Home - Fase 4: Sedes destacadas y buscador rápido en el hero', () => 
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Aún no hay sedes verificadas disponibles');
+    expect(el.textContent).toContain('Aún no hay sedes destacadas');
     expect(el.textContent).not.toContain('Sede No Verificada Oculta');
   });
 

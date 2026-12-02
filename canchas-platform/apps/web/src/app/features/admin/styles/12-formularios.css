@@ -34,7 +34,7 @@ body.dark-theme .mat-admin-shell #view-configuracion textarea {
 .mat-admin-shell .admin-view-panel textarea:focus,
 .mat-admin-shell #view-qr textarea:focus,
 .mat-admin-shell #view-configuracion textarea:focus {
-  border-color: #27802D !important;
+  border-color: var(--color-brand-green, #27802d) !important;
   box-shadow: 0 0 0 2px rgba(60, 176, 67, 0.12) !important;
 }
 

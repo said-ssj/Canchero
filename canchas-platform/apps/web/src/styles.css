@@ -1496,6 +1496,14 @@ body.dark-theme {
   --color-surface-muted: #181818;
   --color-surface-card: #212121;
   --color-border: #2e2e2e;
+  /* Variables que los componentes usan con respaldo claro: sin esto quedaban fondos blancos. */
+  --color-surface-subtle: #181818;
+  --color-border-subtle: #2e2e2e;
+  --can-surface-card: #212121;
+  --can-border-color: #2e2e2e;
+  --surface-soft: #181818;
+  --surface-alt: #181818;
+  --color-text-secondary: #a3a3a3;
 
   /* Escala de Grises Neutros */
   --color-slate-50: #151515;

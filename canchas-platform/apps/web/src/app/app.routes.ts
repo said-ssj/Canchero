@@ -293,6 +293,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/superadmin/terms/terms-editor').then((m) => m.TermsEditorComponent),
       },
+      {
+        path: 'apariencia',
+        loadComponent: () =>
+          import('./features/superadmin/appearance/platform-appearance').then(
+            (m) => m.PlatformAppearance,
+          ),
+      },
     ],
   },
   {

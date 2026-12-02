@@ -2,7 +2,10 @@
   <div class="container navbar-content">
     <a routerLink="/" class="brand-logo">
       <div class="brand-icon">C</div>
-      <span class="brand-name">Canchero<span class="brand-badge">.MVP</span></span>
+      <span class="brand-name"
+        >{{ branding.theme().nombreMarca
+        }}<span class="brand-badge">{{ branding.theme().sufijoMarca }}</span></span
+      >
     </a>
 
     <nav id="navMenu" class="nav-menu" [class.is-open]="menuOpen()">

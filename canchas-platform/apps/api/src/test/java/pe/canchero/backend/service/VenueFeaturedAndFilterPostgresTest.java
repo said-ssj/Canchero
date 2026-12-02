@@ -153,9 +153,10 @@ class VenueFeaturedAndFilterPostgresTest {
         // Orden combinado: v10 (4.5 + disp hoy ~2.35 = 6.85) > v20 (5.0 + 0 = 5.0) > v30 (0 + ~2.35)
         assertEquals(List.of("10", "20", "30"), featured.stream().map(VenueResponse::id).toList());
 
-        // Filtro fecha + hora + deporte: 2026-11-26 19:00 está reservado en sede 10, libre en 20 y 30
+        // Filtro fecha + hora + deporte: 2026-11-26 19:00 está reservado en sede 10, libre en 20, 30 y 40.
+        // El catálogo público lista también sedes no verificadas (40 EN_REVISION); solo excluye SUSPENDIDA (50).
         List<VenueResponse> tomorrow19 = venueService.listVenues(null, null, "futbol-7", "2026-11-26", "19:00");
-        assertEquals(List.of("20", "30"), tomorrow19.stream().map(VenueResponse::id).sorted().toList());
+        assertEquals(List.of("20", "30", "40"), tomorrow19.stream().map(VenueResponse::id).sorted().toList());
 
         // Validación en servidor de formatos inválidos -> 400 BAD_REQUEST
         ResponseStatusException badDate = assertThrows(ResponseStatusException.class,

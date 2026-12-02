@@ -45,6 +45,7 @@ export interface AdminNavItem {
 
 type AdminNavSection = 'sedes' | 'caja' | 'inventario' | 'finanzas' | 'administracion';
 
+import { BrandingService } from '@core/theme/branding.service';
 @Component({
   standalone: true,
   selector: 'app-admin-layout',
@@ -74,6 +75,7 @@ type AdminNavSection = 'sedes' | 'caja' | 'inventario' | 'finanzas' | 'administr
 })
 export class AdminLayout implements OnInit, OnDestroy {
   readonly context = inject(AdminContext);
+  protected readonly branding = inject(BrandingService);
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
   readonly profile = this.auth.playerProfile;

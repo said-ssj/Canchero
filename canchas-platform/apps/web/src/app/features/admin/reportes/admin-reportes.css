@@ -84,7 +84,7 @@
 }
 
 .text-success {
-  color: #27802d;
+  color: var(--color-brand-green, #27802d);
 }
 
 .text-primary {
@@ -527,7 +527,7 @@
 }
 
 .report-summary-box {
-  background: #f8fafc;
+  background: var(--color-surface-muted, #f8fafc);
   padding: 12px;
   border-radius: 4px;
   font-size: 13px;
@@ -552,7 +552,7 @@
 
 .modal-footer {
   padding: 14px 20px;
-  background: #f8fafc;
+  background: var(--color-surface-muted, #f8fafc);
   border-top: 1px solid var(--line, #e2e8f0);
   display: flex;
   justify-content: flex-end;

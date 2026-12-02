@@ -647,6 +647,17 @@ export class DatabaseService {
     );
   }
 
+  async verificarSede(sedeId: number, verificada: boolean): Promise<any> {
+    const saved = await firstValueFrom(
+      this.http.put<any>(`${this.apiUrl}/venues/${sedeId}/verification`, { verificada }),
+    );
+    const synced = this.mapBackendVenueToSede(saved);
+    this.sedes.update((list) =>
+      list.map((s) => (Number(s.id_sede ?? s.id) === sedeId ? { ...s, ...synced } : s)),
+    );
+    return synced;
+  }
+
   async cargarHorariosSede(sedeId: number): Promise<VenueDayHours[]> {
     return firstValueFrom(this.http.get<VenueDayHours[]>(`${this.apiUrl}/venues/${sedeId}/hours`));
   }

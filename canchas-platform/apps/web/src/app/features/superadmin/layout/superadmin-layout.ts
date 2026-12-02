@@ -1,12 +1,22 @@
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  HostListener,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ThemeToggle } from '@shared/components/theme-toggle/theme-toggle';
 import { AuthService } from '@core/auth/auth.service';
 import { PlatformAdminService } from '@core/services/platform-admin.service';
+import { DatabaseService } from '@core/supabase/database.service';
 
 type SuperadminNavSection = 'general' | 'operaciones' | 'gestion' | 'finanzas' | 'seguridad';
 
+import { BrandingService } from '@core/theme/branding.service';
 @Component({
   standalone: true,
   selector: 'app-superadmin-layout',
@@ -16,9 +26,20 @@ type SuperadminNavSection = 'general' | 'operaciones' | 'gestion' | 'finanzas' |
 })
 export class SuperadminLayout {
   private readonly auth = inject(AuthService);
+  protected readonly branding = inject(BrandingService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly platformAdmin = inject(PlatformAdminService);
+  private readonly db = inject(DatabaseService);
+
+  constructor() {
+    // La consola de plataforma gestiona todas las sedes, no solo las propias.
+    // effect: la sesión se valida después de crear el layout y al validarse el scope vuelve a 'owned'.
+    effect(() => {
+      if (this.auth.currentUser()?.rol === 'superadmin')
+        untracked(() => this.db.setManagementScope('all'));
+    });
+  }
 
   protected readonly name = computed(() => {
     const user = this.auth.currentUser();
@@ -58,6 +79,8 @@ export class SuperadminLayout {
       label: 'Administración',
       items: [
         { route: '/superadmin/usuarios', label: 'Usuarios y permisos', icon: 'group' },
+        { route: '/superadmin/sedes', label: 'Sedes y destacadas', icon: 'stadium' },
+        { route: '/superadmin/apariencia', label: 'Apariencia', icon: 'palette' },
         {
           route: '/superadmin/verificaciones',
           label: 'Verificación de dueños',

@@ -215,7 +215,7 @@ describe('Sedes Component - Fase 7: Diseño y Verificación Integral', () => {
     expect(mockDatabaseService.refreshCatalogo).toHaveBeenCalledOnce();
     catalogErrorSignal.set(false);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Aún no hay sedes verificadas publicadas');
+    expect(fixture.nativeElement.textContent).toContain('Aún no hay sedes publicadas');
     expect(fixture.nativeElement.querySelector('.catalog-error')).toBeNull();
   });
 

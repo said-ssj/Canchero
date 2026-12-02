@@ -140,14 +140,14 @@ button:disabled {
   border-radius: 4px;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #000000 !important;
+  color: var(--color-ink-900, #000000) !important;
   border-color: #cbd5e1;
   transition: all 0.15s ease;
 }
 
 .pos-btn-action mat-icon,
 .pos-btn-action span {
-  color: #000000 !important;
+  color: var(--color-ink-900, #000000) !important;
 }
 
 :root.dark-theme .pos-btn-action,
@@ -1382,8 +1382,8 @@ body.dark-theme .pos-btn-action span {
 }
 
 .pos-dest-btn.active {
-  border-color: #27802d;
-  color: #27802d;
+  border-color: var(--color-brand-green, #27802d);
+  color: var(--color-brand-green, #27802d);
   background: transparent;
 }
 
@@ -1454,8 +1454,8 @@ body.dark-theme .pos-btn-action span {
 }
 
 .ticket-w-btn.active {
-  border-color: #27802d;
-  color: #27802d;
+  border-color: var(--color-brand-green, #27802d);
+  color: var(--color-brand-green, #27802d);
 }
 
 .pos-receipt-paper.paper-58mm {

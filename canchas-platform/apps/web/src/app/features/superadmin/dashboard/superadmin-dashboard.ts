@@ -422,7 +422,7 @@ import {
       .eyebrow,
       .panel-kicker {
         margin: 0 0 6px;
-        color: #27802d;
+        color: var(--color-brand-green, #27802d);
         font-size: 11px;
         font-weight: 800;
         letter-spacing: 0.12em;
@@ -465,7 +465,7 @@ import {
       }
       .ranges button.selected {
         color: #fff;
-        background: #27802d;
+        background: var(--color-brand-green, #27802d);
         box-shadow: 0 3px 9px #27802d30;
       }
       .refresh {
@@ -491,7 +491,7 @@ import {
         font-size: 12px;
       }
       .period-caption span {
-        color: #27802d;
+        color: var(--color-brand-green, #27802d);
         font-weight: 700;
       }
       .metrics {
@@ -608,8 +608,8 @@ import {
         box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 13%, transparent);
       }
       .green-dot {
-        color: #27802d;
-        background: #27802d;
+        color: var(--color-brand-green, #27802d);
+        background: var(--color-brand-green, #27802d);
       }
       .orange-dot {
         color: #f97316;
@@ -777,7 +777,7 @@ import {
         width: 24px;
         height: 24px;
         border-radius: 7px;
-        color: #27802d;
+        color: var(--color-brand-green, #27802d);
         background: #27802d12;
         font-size: 11px;
         font-weight: 800;
@@ -863,7 +863,7 @@ import {
         display: none;
       }
       .summary-chevron {
-        color: #27802d;
+        color: var(--color-brand-green, #27802d);
         font-size: 17px;
         transition: transform 0.2s;
       }

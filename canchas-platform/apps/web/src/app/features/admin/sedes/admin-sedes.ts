@@ -306,6 +306,27 @@ export class AdminSedes implements OnInit, OnDestroy {
     }
   }
 
+  protected readonly verificando = signal(false);
+
+  async cambiarVerificacion(verificada: boolean): Promise<void> {
+    const sede = this.sedeEnEdicion();
+    if (!sede || this.verificando()) return;
+    this.verificando.set(true);
+    try {
+      const synced = await this.db.verificarSede(Number(sede.id_sede ?? sede.id), verificada);
+      this.sedeEnEdicion.set({ ...sede, ...synced });
+      this.mostrarToast(
+        verificada
+          ? 'Sede verificada: ya puede aparecer en Sedes destacadas.'
+          : 'Se retiró la verificación de la sede.',
+      );
+    } catch (error) {
+      this.mostrarToast((error as any)?.error?.message || 'No se pudo cambiar la verificación.');
+    } finally {
+      this.verificando.set(false);
+    }
+  }
+
   async guardarCambiosSede(): Promise<void> {
     const duenoId = this.duenoId();
     if (!duenoId || this.uploadingPhotos()) return;

@@ -620,12 +620,12 @@ public class OwnerVerificationService {
             }
             for (Integer vid : conflictingVenues) {
                 jdbc.update(
-                        "update public.sede set estado = 'S', estado_verificacion = 'SUSPENDIDA', fecmod = now(), usmod = 'ANTIFRAUD' where id_sede = ?",
+                        "update public.sede set estado_verificacion = 'SUSPENDIDA', fecmod = now(), usmod = 'ANTIFRAUD' where id_sede = ?",
                         vid);
             }
             if (app.venueId() != null) {
                 jdbc.update(
-                        "update public.sede set estado = 'S', estado_verificacion = 'SUSPENDIDA', fecmod = now(), usmod = 'ANTIFRAUD' where id_sede = ?",
+                        "update public.sede set estado_verificacion = 'SUSPENDIDA', fecmod = now(), usmod = 'ANTIFRAUD' where id_sede = ?",
                         app.venueId());
             }
             logHistory(
@@ -892,7 +892,7 @@ public class OwnerVerificationService {
                 appId);
         if (app.venueId() != null) {
             jdbc.update(
-                    "update public.sede set estado = 'S', estado_verificacion = 'SUSPENDIDA', fecmod = now(), usmod = 'ADMIN' where id_sede = ?",
+                    "update public.sede set estado_verificacion = 'SUSPENDIDA', fecmod = now(), usmod = 'ADMIN' where id_sede = ?",
                     app.venueId());
         }
         logHistory(appId, adminId, admin.rol(), "SUSPENDER", app.status(), "SUSPENDIDA", reason.strip(), ip);

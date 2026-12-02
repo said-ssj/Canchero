@@ -20,7 +20,7 @@
   box-sizing: border-box;
   padding: 16px 14px 0;
   overflow-y: auto;
-  background: #ffffff;
+  background: var(--color-surface, #ffffff);
   color: #334155;
   border-right: 1px solid #e2e8f0;
 }
@@ -173,7 +173,7 @@ body.dark-theme .nav-section-heading {
 }
 
 .nav-item:hover {
-  background: #f1f5f9;
+  background: var(--color-surface-muted, #f8fafc);
   color: #0f172a;
 }
 
@@ -193,7 +193,7 @@ body.dark-theme .nav-item:hover {
 }
 
 .nav-item.active {
-  background: #27802d;
+  background: var(--color-brand-green, #27802d);
   color: #fff;
 }
 
@@ -237,7 +237,7 @@ body.dark-theme .sidebar-footer {
   flex: 0 0 36px;
   place-items: center;
   border-radius: 50%;
-  background: #27802d;
+  background: var(--color-brand-green, #27802d);
   color: white;
   font-size: 13px;
   font-weight: 800;
@@ -412,7 +412,7 @@ body.dark-theme .logout-button:hover {
 
 .icon-button:hover,
 .profile-button:hover {
-  color: #27802d;
+  color: var(--color-brand-green, #27802d);
 }
 
 .icon-button .material-symbols-outlined {
@@ -485,7 +485,7 @@ body.dark-theme .logout-button:hover {
   padding: 4px;
   border: 0;
   background: transparent;
-  color: #27802d;
+  color: var(--color-brand-green, #27802d);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
@@ -547,7 +547,7 @@ body.dark-theme .logout-button:hover {
   flex: 0 0 9px;
   margin-left: auto;
   border-radius: 50%;
-  background: #27802d;
+  background: var(--color-brand-green, #27802d);
 }
 
 .notification-state {

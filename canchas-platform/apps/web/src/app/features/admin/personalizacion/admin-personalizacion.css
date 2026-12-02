@@ -19,7 +19,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: white;
+  background: var(--color-surface, #ffffff);
   border: 1px solid var(--line, #dfe3e8);
   border-radius: var(--radius, 6px);
   padding: 8px;
@@ -92,7 +92,7 @@
   color: var(--color-ink-900);
   cursor: pointer;
 }
-.op-swatch span {
+.op-swatch .op-swatch-dot {
   width: 24px;
   height: 24px;
   flex-shrink: 0;
@@ -101,7 +101,7 @@
 }
 .op-swatch[aria-pressed='true'] {
   border-color: var(--ink);
-  outline: 1px solid #191919;
+  outline: 2px solid var(--ink, #191919);
   outline-offset: 1px;
 }
 .field {

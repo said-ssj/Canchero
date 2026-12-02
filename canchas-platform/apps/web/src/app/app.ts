@@ -5,6 +5,7 @@ import { SeoService, type SeoPageConfig } from '@core/services/seo.service';
 import { filter } from 'rxjs/operators';
 import { CommunityNotice } from './shared/components/community-notice/community-notice';
 
+import { BrandingService } from '@core/theme/branding.service';
 @Component({
   imports: [RouterOutlet, CommunityNotice],
   selector: 'app-root',
@@ -18,6 +19,8 @@ export class App {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    // Carga y aplica la apariencia global (colores, tipografía, marca) definida por el superadmin.
+    inject(BrandingService);
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),

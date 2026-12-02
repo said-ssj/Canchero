@@ -337,7 +337,9 @@ public class BookingService extends JdbcSupport {
         }
 
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                select r.id_reserva, s.id_dueno
+                select r.id_reserva, s.id_dueno, s.id_sede, r.fecha_reserva, r.hora_inicio, r.hora_fin,
+                       c.nombre_numero as cancha_nombre,
+                       coalesce(r.id_usuario, (select c2.id_usuario from cliente c2 where c2.id_cliente = r.id_cliente)) as jugador_id
                 from reserva r
                 join cancha c on c.id_cancha = r.id_cancha
                 join sede s on s.id_sede = c.id_sede
@@ -349,7 +351,16 @@ public class BookingService extends JdbcSupport {
 
         requireBookingPermission(id, authUser, "reserva.gestionar");
 
-        return updateBookingStatus(id, reservationStatusId("confirm"));
+        Optional<BookingResponse> result = updateBookingStatus(id, reservationStatusId("confirm"));
+        Map<String, Object> row = rows.get(0);
+        if (result.isPresent() && alerts != null && row.get("jugador_id") instanceof UUID jugador
+                && !jugador.equals(authUuid)) {
+            alerts.notifyBookingChangedByVenue(
+                    ((Number) row.get("id_sede")).intValue(), jugador, "Reserva confirmada",
+                    toLocalDate(row.get("fecha_reserva")), toLocalTime(row.get("hora_inicio")),
+                    toLocalTime(row.get("hora_fin")), Objects.toString(row.get("cancha_nombre"), ""));
+        }
+        return result;
     }
 
     public Optional<BookingResponse> cancelBooking(int id, AuthUserDto authUser) {

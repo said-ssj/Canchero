@@ -12,7 +12,8 @@
     <a class="brand" routerLink="/superadmin/dashboard" (click)="closeMobileSidebar()">
       <span class="brand-mark material-symbols-outlined" aria-hidden="true">sports_soccer</span>
       <span class="brand-name"
-        >Canchero<span class="brand-suffix">.MVP</span>
+        >{{ branding.theme().nombreMarca
+        }}<span class="brand-suffix">{{ branding.theme().sufijoMarca }}</span>
         <small>CONSOLA DE PLATAFORMA</small>
       </span>
     </a>
