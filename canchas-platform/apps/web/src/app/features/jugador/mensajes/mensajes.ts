@@ -95,6 +95,9 @@ export class Mensajes implements OnInit {
   protected readonly anyUploadBusy = computed(() =>
     this.pendingUploads().some((u) => ['validating', 'uploading', 'scanning'].includes(u.status())),
   );
+  protected readonly anyUploadFailed = computed(() =>
+    this.pendingUploads().some((u) => ['error', 'rejected', 'cancelled'].includes(u.status())),
+  );
   protected readonly readyAttachmentIds = computed(() =>
     this.pendingUploads()
       .filter((u) => u.status() === 'clean')
@@ -532,6 +535,25 @@ export class Mensajes implements OnInit {
     this.pendingUploads.update((prev) => [...prev, ...added]);
   }
 
+  protected retryPendingUpload(handle: SecureUploadHandle): void {
+    const id = this.selected();
+    if (
+      !id ||
+      !this.conversation()?.canSend ||
+      !['error', 'rejected', 'cancelled'].includes(handle.status())
+    )
+      return;
+    const replacement = this.secureFiles.uploadFile(handle.file, {
+      context: 'CHAT_MESSAGE',
+      resourceId: id,
+    });
+    handle.disposePreview();
+    this.pendingUploads.update((list) =>
+      list.map((item) => (item.id === handle.id ? replacement : item)),
+    );
+    this.actionError.set('');
+  }
+
   protected async removePendingUpload(handle: SecureUploadHandle): Promise<void> {
     const st = handle.status();
     if (st === 'validating' || st === 'uploading' || st === 'scanning') {
@@ -586,6 +608,10 @@ export class Mensajes implements OnInit {
     const id = this.selected(),
       text = this.draft.trim(),
       attachmentIds = this.readyAttachmentIds();
+    if (this.anyUploadFailed()) {
+      this.actionError.set('Reintenta o quita los archivos con error antes de enviar.');
+      return;
+    }
     if (
       !id ||
       (!text && attachmentIds.length === 0) ||

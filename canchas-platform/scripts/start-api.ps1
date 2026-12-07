@@ -45,6 +45,12 @@ if ($existingConns) {
     $pids = $existingConns | Select-Object -ExpandProperty OwningProcess -Unique
     foreach ($procId in $pids) {
         if ($procId -gt 0) {
+            $existingApi = Get-CimInstance Win32_Process -Filter "ProcessId=$procId"
+            if (-not $existingApi.CommandLine -or
+                $existingApi.CommandLine -notmatch 'pe\.canchero\.backend\.CancheroBackendApplication' -or
+                $existingApi.CommandLine -notmatch [regex]::Escape($root)) {
+                throw "El puerto $apiPort pertenece a otro proceso. Cambia SERVER_PORT y API_URL; no se detuvo ese proceso."
+            }
             Write-Host "Liberando puerto $apiPort (deteniendo proceso anterior PID $procId)..."
             Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
         }

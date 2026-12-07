@@ -78,15 +78,28 @@ describe('CardPayment secure checkout', () => {
     const settings = create.mock.calls[0][2];
     expect(create.mock.calls[0][0]).toBe('cardPayment');
     expect(settings.initialization).toEqual({ amount: 180 });
+    expect(settings.customization.visual.style.customVariables).toMatchObject({
+      fontSizeMedium: '16px',
+      inputVerticalPadding: '12px',
+      borderRadiusMedium: '4px',
+    });
     expect(fixture.nativeElement.querySelector('input')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Sede real');
+  });
+  it('does not label the live configuration as test mode', async () => {
+    api.cardConfig.mockResolvedValue({ available: true, publicKey: 'public', testMode: false });
+    await settle();
+    expect(fixture.nativeElement.querySelector('.test-notice')).toBeNull();
   });
   it('unmounts when destroyed and when theme changes', async () => {
     await settle();
     dark.set(true);
     await settle();
     expect(unmount).toHaveBeenCalledTimes(1);
-    expect(create.mock.calls[1][2].customization.visual.style.theme).toBe('dark');
+    const darkStyle = create.mock.calls[1][2].customization.visual.style;
+    expect(darkStyle.theme).toBe('dark');
+    expect(darkStyle.customVariables.outlinePrimaryColor).toBe('#8a8a8a');
+    expect(darkStyle.customVariables.outlineSecondaryColor).toBe('#666666');
     fixture.destroy();
     expect(unmount).toHaveBeenCalledTimes(2);
   });
@@ -175,5 +188,33 @@ describe('CardPayment secure checkout', () => {
     });
     await fixture.componentInstance.submit({ ...form, token: 'new-token' });
     expect(api.payCard.mock.calls[1][1]).not.toBe(firstAttempt);
+  });
+  it('allows a fresh attempt immediately after an explicit provider rejection', async () => {
+    await settle();
+    const form: any = {
+      token: 'test-token',
+      payment_method_id: 'visa',
+      installments: 1,
+      payer: { email: 'buyer@example.test' },
+    };
+    api.payCard.mockRejectedValueOnce({
+      status: 400,
+      error: { message: 'Datos de prueba rechazados', paymentStatus: 'not_created' },
+    });
+    await expect(create.mock.calls[0][2].callbacks.onSubmit(form)).rejects.toThrow(
+      'Datos de prueba rechazados',
+    );
+    expect(fixture.componentInstance.canFill()).toBe(true);
+    expect(fixture.componentInstance.processing()).toBe(false);
+    expect(fixture.componentInstance['timer']).toBeUndefined();
+    const previousAttempt = api.payCard.mock.calls[0][1];
+    api.payCard.mockResolvedValue({
+      reservation: state(),
+      paymentId: '10002',
+      status: 'pendiente',
+    });
+    await fixture.componentInstance.submit({ ...form, token: 'new-test-token' });
+    expect(api.payCard.mock.calls[1][1]).not.toBe(previousAttempt);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

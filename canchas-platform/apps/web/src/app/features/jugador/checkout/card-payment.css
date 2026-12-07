@@ -47,6 +47,11 @@ p {
   border: 1px solid var(--line);
   border-radius: 4px;
   margin-bottom: 16px;
+  background: var(--surface);
+}
+.secure-card-form {
+  min-width: 0;
+  margin-block: 20px;
 }
 .purchase-summary > strong {
   font-size: 14px;
@@ -79,6 +84,14 @@ p.block {
 .privacy,
 .test-notice {
   font-size: 12px;
+}
+.test-notice {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+footer > a,
+footer > button {
+  min-height: 40px;
 }
 footer {
   display: flex;

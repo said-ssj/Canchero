@@ -409,6 +409,9 @@
                   <input
                     matInput
                     type="number"
+                    id="checkout-access-slots"
+                    name="accessSlots"
+                    autocomplete="off"
                     min="1"
                     max="100"
                     [(ngModel)]="accessSlots"
@@ -461,6 +464,9 @@
                     <input
                       matInput
                       type="tel"
+                      id="checkout-player-phone"
+                      name="newPlayerPhone"
+                      autocomplete="off"
                       placeholder="Celular"
                       [(ngModel)]="newPlayerPhone"
                       maxlength="9"
@@ -476,6 +482,9 @@
                     <input
                       matInput
                       type="text"
+                      id="checkout-player-name"
+                      name="newPlayerName"
+                      autocomplete="off"
                       placeholder="Nombre del jugador..."
                       [(ngModel)]="newPlayerName"
                     />

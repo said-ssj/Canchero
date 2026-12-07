@@ -206,15 +206,17 @@ public class SecureFileService {
 
             int maxForEntity = properties.maxFilesFor(context);
             if (resourceId != null) {
-                Integer currentCount =
-                        jdbc.queryForObject(
-                                """
-                                select count(*) from public.archivo_seguro
-                                where contexto=? and id_recurso=? and estado in ('pendiente','limpio')
-                                """,
-                                Integer.class,
-                                context.name(),
-                                resourceId);
+                Integer currentCount = context == FileContext.CHAT_MESSAGE
+                        ? jdbc.queryForObject("""
+                            select count(*) from public.archivo_seguro f
+                            where f.contexto=? and f.id_recurso=? and f.id_propietario=?
+                              and f.estado in ('pendiente','limpio')
+                              and not exists (select 1 from public.chat_mensaje_adjunto a where a.id_archivo=f.id_archivo)
+                            """, Integer.class, context.name(), resourceId, userId)
+                        : jdbc.queryForObject("""
+                            select count(*) from public.archivo_seguro
+                            where contexto=? and id_recurso=? and estado in ('pendiente','limpio')
+                            """, Integer.class, context.name(), resourceId);
                 if (currentCount != null && currentCount >= maxForEntity) {
                     throw new FileRejectionException(
                             HttpStatus.CONFLICT,

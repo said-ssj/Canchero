@@ -29,7 +29,9 @@ public class MercadoPagoCardController {
         return cards.pay(id,input,user);
     }
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ErrorResponse> error(ResponseStatusException ex) {
+    public ResponseEntity<?> error(ResponseStatusException ex) {
+        if (ex instanceof MercadoPagoClient.CardRequestRejected)
+            return ResponseEntity.status(ex.getStatusCode()).body(java.util.Map.of("message", ex.getReason(), "paymentStatus", "not_created"));
         return ResponseEntity.status(ex.getStatusCode()).body(new ErrorResponse(ex.getReason()));
     }
 }

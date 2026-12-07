@@ -26,5 +26,14 @@ class ChatControllerTest {
                 .contentType("application/json").content("{\"text\":\"Hola\",\"requestId\":\""+requestId+"\",\"authorId\":\""+OWNER_A_ID+"\"}"))
                 .andExpect(status().isOk());
         verify(chat).send(PLAYER_1,id,"Hola",requestId);
+
+        when(chat.open(PLAYER_1, OWNER_A_ID)).thenThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN,
+                "Sigue a esta persona para enviarle una solicitud de mensaje"));
+        mvc.perform(post("/api/chat/conversations").header("Authorization","Bearer "+sessions.issue(PLAYER_1_ID))
+                .contentType("application/json").content("{\"peerId\":\""+OWNER_A_ID+"\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Cache-Control","no-store"))
+                .andExpect(jsonPath("$.message").value("Sigue a esta persona para enviarle una solicitud de mensaje"));
     }
 }

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -18,6 +19,8 @@ describe('SecureFileService', () => {
 
   afterEach(() => {
     httpMock.verify();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('permite solo JPG, PNG, WebP, PDF y DOCX dentro de los límites confirmados y bloquea formatos peligrosos', () => {
@@ -137,5 +140,40 @@ describe('SecureFileService', () => {
     await cancelPromise;
     await handle.done;
     expect(handle.status()).toBe('cancelled');
+  });
+  it('ends a stalled initialization with a visible retryable error', async () => {
+    vi.useFakeTimers();
+    const handle = service.uploadFile(new File(['abc'], 'image.png', { type: 'image/png' }), {
+      context: 'PUBLIC_IMAGE',
+    });
+    const request = httpMock.expectOne(`${environment.apiUrl}/files/uploads/init`);
+    await vi.advanceTimersByTimeAsync(30001);
+    await handle.done;
+    expect(request.cancelled).toBe(true);
+    expect(handle.status()).toBe('error');
+    expect(handle.error()).toContain('tardó demasiado');
+  });
+  it('preserves the scanner error and cleans up an upload that could not be verified', async () => {
+    const handle = service.uploadFile(new File(['abc'], 'image.png', { type: 'image/png' }), {
+      context: 'PUBLIC_IMAGE',
+      preferDirectPresigned: false,
+    });
+    httpMock
+      .expectOne(`${environment.apiUrl}/files/uploads/init`)
+      .flush({ fileId: 'failed-scan', uploadMode: 'CHUNKED_API', chunkSizeBytes: 1048576 });
+    await Promise.resolve();
+    httpMock.expectOne(`${environment.apiUrl}/files/uploads/failed-scan/chunks/0`).flush(null);
+    await Promise.resolve();
+    httpMock
+      .expectOne(`${environment.apiUrl}/files/uploads/failed-scan/complete`)
+      .flush(
+        { message: 'El servicio de escaneo antivirus no está disponible en este momento' },
+        { status: 503, statusText: 'Unavailable' },
+      );
+    await Promise.resolve();
+    expect(handle.status()).toBe('error');
+    expect(handle.error()).toContain('antivirus');
+    httpMock.expectOne(`${environment.apiUrl}/files/uploads/failed-scan/abort`).flush(null);
+    expect(await handle.done).toBeNull();
   });
 });

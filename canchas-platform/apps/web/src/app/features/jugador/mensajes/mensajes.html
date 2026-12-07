@@ -358,6 +358,17 @@
                   }
                 </div>
 
+                @if (['error', 'rejected', 'cancelled'].includes(upload.status())) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="retryPendingUpload(upload)"
+                    [attr.aria-label]="'Reintentar ' + upload.file.name"
+                    matTooltip="Reintentar carga"
+                  >
+                    <mat-icon>refresh</mat-icon>
+                  </button>
+                }
                 <button
                   mat-icon-button
                   type="button"
@@ -416,6 +427,7 @@
               (!draft.trim() && readyAttachmentIds().length === 0) ||
               sending() ||
               anyUploadBusy() ||
+              anyUploadFailed() ||
               !c.canSend
             "
           >

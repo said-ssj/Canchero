@@ -17,6 +17,15 @@ class ApiAuthorizationInterceptorTest {
     @Test void permitsAssignedCashierThroughPanelGate() throws Exception { check("cajero", true, "/api/pos/sales", "POST", true); }
     @Test void blocksUnassignedCashier() throws Exception { check("cajero", false, "/api/pos/sales", "POST", false); }
     @Test void permitsPlayerCancellationForControllerOwnershipValidation() throws Exception { check("jugador", false, "/api/bookings/12/cancel", "PATCH", true); }
+    @Test void permitsAuthenticatedPlayerCourtQuoteButBlocksCourtMutations() throws Exception {
+        check("cliente", false, "/api/courts/235/quote", "POST", true);
+        check("cliente", false, "/api/courts", "POST", false);
+        check("cliente", false, "/api/courts/235", "PUT", false);
+        check("cliente", false, "/api/courts/235", "DELETE", false);
+        var interceptor = new ApiAuthorizationInterceptor(mock(AuthTokenService.class), mock(AuthService.class));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> interceptor.preHandle(new MockHttpServletRequest("POST", "/api/courts/235/quote"), new MockHttpServletResponse(), new Object()));
+    }
     @Test void requiresSessionForPrivateProfile() {
         var interceptor = new ApiAuthorizationInterceptor(mock(AuthTokenService.class), mock(AuthService.class));
         assertThrows(org.springframework.web.server.ResponseStatusException.class,

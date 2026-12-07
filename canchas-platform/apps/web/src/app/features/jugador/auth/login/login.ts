@@ -1,6 +1,7 @@
 import { ThemeToggle } from '@shared/components/theme-toggle/theme-toggle';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   afterNextRender,
   effect,
@@ -18,7 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AuthService } from '@core/auth/auth.service';
 import { googleOAuthClient } from '@core/supabase/client';
-import { createNonce, loadGoogleIdentity } from '@core/auth/google-identity';
+import { connectGoogleIdentity } from '@core/auth/google-identity';
 import { environment } from '@env/environment';
 import { ThemeService } from '@core/theme/theme.service';
 
@@ -62,8 +63,14 @@ export class Login {
   protected readonly googleButtonReady = signal(false);
   private readonly googleButton = viewChild<ElementRef<HTMLElement>>('googleButton');
   private readonly renderGoogleButton = signal<((dark: boolean) => void) | null>(null);
+  private destroyed = false;
+  private disposeGoogle?: () => void;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.disposeGoogle?.();
+    });
     afterNextRender(() => void this.mountGoogleButton());
     // El iframe de Google no acepta CSS: se vuelve a pintar con el tema de Google que toque.
     effect(() => this.renderGoogleButton()?.(this.theme.isDark()));
@@ -73,14 +80,17 @@ export class Login {
     const host = this.googleButton()?.nativeElement;
     if (!this.googleEnabled || !environment.googleClientId || !host) return;
     try {
-      const [gis, nonce] = await Promise.all([loadGoogleIdentity(), createNonce()]);
-      gis.initialize({
-        client_id: environment.googleClientId,
-        ux_mode: 'popup',
-        use_fedcm_for_button: true,
-        nonce: nonce.hashed,
-        callback: ({ credential }) => void this.finishGoogle(credential, nonce.raw),
-      });
+      const { gis, dispose } = await connectGoogleIdentity(
+        environment.googleClientId,
+        (credential, nonce) => {
+          if (!this.destroyed) void this.finishGoogle(credential, nonce);
+        },
+      );
+      if (this.destroyed) {
+        dispose();
+        return;
+      }
+      this.disposeGoogle = dispose;
       const width = Math.min(Math.max(host.parentElement?.clientWidth || 320, 200), 400);
       this.renderGoogleButton.set((dark) => {
         host.replaceChildren();

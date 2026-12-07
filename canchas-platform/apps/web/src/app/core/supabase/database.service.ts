@@ -295,9 +295,10 @@ export class DatabaseService {
       this.canchas.set(canchas);
       this.catalogLoading.set(false);
       if (this.auth.currentUser()) {
+        const bookingsPath = this.auth.isOwner() ? '/bookings' : '/bookings/my';
         try {
           const bookings = await firstValueFrom(
-            this.http.get<any[]>(`${this.apiUrl}/bookings`).pipe(timeout(12000)),
+            this.http.get<any[]>(`${this.apiUrl}${bookingsPath}`).pipe(timeout(12000)),
           );
           this.reservas.set(bookings.map((b) => this.mapBackendBookingToReserva(b, canchas)));
         } catch {

@@ -128,21 +128,35 @@ export class CardPayment {
           const MercadoPago = await this.sdk.load();
           if (this.dead || version !== this.serial) return;
           const builder = new MercadoPago(config.publicKey, { locale: 'es-PE' }).bricks();
+          const dark = this.theme.isDark();
+          const tokens = this.document.defaultView?.getComputedStyle(this.document.documentElement);
+          const color = (name: string, fallback: string) =>
+            tokens?.getPropertyValue(name).trim() || fallback;
           const style = {
-            theme: this.theme.isDark() ? 'dark' : 'default',
+            theme: dark ? 'dark' : 'default',
             customVariables: {
-              baseColor: '#27802D',
+              baseColor: color('--primary', '#27802D'),
+              textPrimaryColor: color('--ink', dark ? '#f1f5f9' : '#17212b'),
+              textSecondaryColor: color('--muted', dark ? '#cbd5e1' : '#526171'),
+              inputBackgroundColor: color('--surface', dark ? '#212121' : '#ffffff'),
+              outlinePrimaryColor: dark
+                ? color('--color-slate-400', '#8a8a8a')
+                : color('--line', '#94a3b8'),
+              outlineSecondaryColor: dark ? '#666666' : color('--line', '#94a3b8'),
+              errorColor: color('--danger', '#b91c1c'),
               buttonTextColor: '#ffffff',
+              fontSizeMedium: '16px',
+              inputVerticalPadding: '12px',
+              inputHorizontalPadding: '12px',
+              inputBorderWidth: '1px',
+              inputFocusedBorderWidth: '2px',
+              formInputsTextTransform: 'none',
               borderRadiusSmall: '4px',
               borderRadiusMedium: '4px',
               borderRadiusLarge: '4px',
               borderRadiusFull: '4px',
               formPadding: '0px',
-              formBackgroundColor:
-                this.document.defaultView
-                  ?.getComputedStyle(this.document.documentElement)
-                  .getPropertyValue('--surface')
-                  .trim() || undefined,
+              formBackgroundColor: color('--surface', dark ? '#212121' : '#ffffff'),
             },
           };
           const callbacks = {
@@ -154,7 +168,8 @@ export class CardPayment {
                 this.error.set('Revisa los datos o vuelve a cargar el formulario seguro.');
             },
             onSubmit: async (formData: CardFormData) => {
-              await this.submit(formData);
+              if (!(await this.submit(formData)))
+                throw new Error(this.error() || 'No se completó el envío del pago.');
             },
           };
           const controller = this.canFill()
@@ -186,9 +201,9 @@ export class CardPayment {
         if (!this.dead) this.error.set('No se pudo actualizar el formulario. Vuelve a cargarlo.');
       });
   }
-  async submit(formData: CardFormData) {
+  async submit(formData: CardFormData): Promise<boolean> {
     const session = this.session();
-    if (!session || !this.canFill() || this.processing() || this.dead) return;
+    if (!session || !this.canFill() || this.processing() || this.dead) return false;
     this.processing.set(true);
     this.error.set('');
     if (!this.pendingAttempt) {
@@ -197,7 +212,7 @@ export class CardPayment {
     }
     try {
       const result = await this.api.payCard(session.reservation.id, this.pendingAttempt, formData);
-      if (this.dead) return;
+      if (this.dead) return false;
       this.session.set({
         reservation: result.reservation,
         attemptId: this.pendingAttempt,
@@ -206,12 +221,26 @@ export class CardPayment {
       });
       if (result.status === 'rechazado') this.pendingAttempt = undefined;
       await this.applyStatus();
+      return true;
     } catch (e: unknown) {
-      if (this.dead) return;
+      if (this.dead) return false;
+      if ((e as { error?: { paymentStatus?: string } })?.error?.paymentStatus === 'not_created') {
+        this.session.set({
+          ...session,
+          status: 'rechazado',
+          attemptId: this.pendingAttempt ?? null,
+        });
+        this.pendingAttempt = undefined;
+        clearTimeout(this.timer);
+        this.message.set('No se creó un pago. Revisa los datos y vuelve a intentarlo.');
+        this.error.set(this.errorMessage(e));
+        return false;
+      }
       // Un timeout del navegador no demuestra rechazo. Consultar sin volver a enviar tarjeta.
       this.session.set({ ...session, status: 'incierto', attemptId: this.pendingAttempt ?? null });
       this.error.set(this.errorMessage(e));
       this.poll();
+      return false;
     } finally {
       if (!this.dead) this.processing.set(false);
     }

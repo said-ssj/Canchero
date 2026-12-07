@@ -76,6 +76,7 @@ class SecureFilePostgresTest {
         jdbc.execute(Files.readString(root.resolve("supabase/migrations/20261112000005_mensajeria_privada.sql")));
         jdbc.execute(Files.readString(root.resolve("supabase/migrations/20261112060000_solicitudes_chat_privacidad.sql")));
         jdbc.execute(Files.readString(root.resolve("supabase/migrations/20261125120000_servicio_archivos_seguro.sql")));
+        jdbc.execute(Files.readString(root.resolve("supabase/migrations/20261125200000_chat_adjuntos_eliminacion_estados.sql")));
 
         jdbc.execute(Files.readString(root.resolve("supabase/migrations/20261128054433_auditoria_imagenes_publicas.sql")));
 
@@ -130,6 +131,23 @@ class SecureFilePostgresTest {
         assertThrows(FileRejectionException.class, () -> service.servePublicImage(init.fileId()));
         assertThrows(FileRejectionException.class, () -> service.initUpload(PLAYER_1, "127.0.0.1", "JUnit",
             new UploadInitRequest("PUBLIC_IMAGE", null, null, "doc.pdf", "application/pdf", 100L, 1, "CHUNKED_API")));
+    }
+
+    @Test
+    void sentChatAttachmentsDoNotConsumeNextMessageOrAnotherAuthorsLimit() throws Exception {
+        UUID conv=UUID.randomUUID();
+        jdbc.update("insert into chat_conversacion(id_conversacion,usuario_a,usuario_b) values(?,?,?)",conv,PLAYER_1_ID,PLAYER_2_ID);
+        jdbc.update("insert into chat_miembro(id_conversacion,id_usuario) values(?,?),(?,?)",conv,PLAYER_1_ID,conv,PLAYER_2_ID);
+        byte[] png=createSampleImage("png",40,40);
+        for(int i=0;i<6;i++) {
+            var upload=service.initUpload(PLAYER_1,"127.0.0.1","JUnit",new UploadInitRequest("CHAT_MESSAGE",conv.toString(),null,"image.png","image/png",(long)png.length,1,"CHUNKED_API"));
+            service.uploadChunk(PLAYER_1,"127.0.0.1",upload.fileId(),0,png);
+            service.completeUpload(PLAYER_1,"127.0.0.1","JUnit",upload.fileId());
+            Long message=jdbc.queryForObject("insert into chat_mensaje(id_conversacion,id_autor,id_solicitud,contenido) values(?,?,?,?) returning id_mensaje",Long.class,conv,PLAYER_1_ID,UUID.randomUUID(),"Adjunto");
+            jdbc.update("insert into chat_mensaje_adjunto(id_mensaje,id_archivo,orden) values(?,?,0)",message,upload.fileId());
+        }
+        for(int i=0;i<5;i++) service.initUpload(PLAYER_2,"127.0.0.2","JUnit",new UploadInitRequest("CHAT_MESSAGE",conv.toString(),null,"image.png","image/png",(long)png.length,1,"CHUNKED_API"));
+        assertNotNull(service.initUpload(PLAYER_1,"127.0.0.1","JUnit",new UploadInitRequest("CHAT_MESSAGE",conv.toString(),null,"next.png","image/png",(long)png.length,1,"CHUNKED_API")).fileId());
     }
 
     @Test

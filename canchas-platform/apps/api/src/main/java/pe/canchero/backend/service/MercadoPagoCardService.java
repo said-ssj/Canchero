@@ -121,6 +121,9 @@ public class MercadoPagoCardService {
             return jdbc.queryForMap("select * from mp_intento_tarjeta where id=?",input.attemptId());
         });
         String paymentId=(String)attempt.get("payment_id");
+        if (paymentId == null && "rechazado".equals(attempt.get("estado"))) {
+            throw new MercadoPagoClient.CardRequestRejected(400);
+        }
         if(paymentId==null) {
             Map<String,Object> payer=new LinkedHashMap<>();payer.put("email",input.payer().email());
             if(input.payer().identification()!=null)payer.put("identification",Map.of("type",input.payer().identification().type(),"number",input.payer().identification().number()));
@@ -135,6 +138,9 @@ public class MercadoPagoCardService {
                 paymentId=mp.createCardPayment(body,input.attemptId().toString()).path("id").asText();
                 if(!paymentId.matches("[0-9]{1,30}"))return new Result(null,"uncertain",reservations.state(root,user));
                 jdbc.update("update mp_intento_tarjeta set payment_id=?,estado='pendiente',actualizado_en=now() where id=?",paymentId,input.attemptId());
+            } catch (MercadoPagoClient.CardRequestRejected ex) {
+                jdbc.update("update mp_intento_tarjeta set estado='rechazado',actualizado_en=now() where id=? and payment_id is null", input.attemptId());
+                throw ex;
             } catch(ResponseStatusException ex) {
                 // Podria haberse creado un cobro aunque se perdiera la respuesta: mantener la exclusividad.
                 return new Result(null,"uncertain",reservations.state(root,user));

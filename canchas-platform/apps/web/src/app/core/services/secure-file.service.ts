@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { Injectable, WritableSignal, inject, signal } from '@angular/core';
 import { environment } from '@env/environment';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
 
 export type SecureFileContext =
   'CHAT_MESSAGE' | 'COMMUNITY_POST' | 'OWNER_VERIFICATION' | 'PUBLIC_IMAGE';
@@ -253,7 +253,9 @@ export class SecureFileService {
       if (remoteFileId) {
         try {
           await firstValueFrom(
-            this.http.delete<void>(`${this.apiBase}/uploads/${remoteFileId}/abort`),
+            this.http
+              .delete<void>(`${this.apiBase}/uploads/${remoteFileId}/abort`)
+              .pipe(timeout(5000)),
           );
         } catch {
           // Limpieza best-effort en backend
@@ -274,20 +276,33 @@ export class SecureFileService {
             : 'CHUNKED_API';
 
         const init = await firstValueFrom(
-          this.http.post<UploadInitResponse>(`${this.apiBase}/uploads/init`, {
-            context: options.context,
-            resourceId: options.resourceId ?? null,
-            subType: options.subType ?? null,
-            originalName: file.name,
-            declaredMimeType: file.type || null,
-            declaredSizeBytes: file.size,
-            totalChunks,
-            preferredMode,
-          }),
+          this.http
+            .post<UploadInitResponse>(`${this.apiBase}/uploads/init`, {
+              context: options.context,
+              resourceId: options.resourceId ?? null,
+              subType: options.subType ?? null,
+              originalName: file.name,
+              declaredMimeType: file.type || null,
+              declaredSizeBytes: file.size,
+              totalChunks,
+              preferredMode,
+            })
+            .pipe(timeout(30000)),
         );
 
-        if (cancelled) return null;
         remoteFileId = init.fileId;
+        if (cancelled) {
+          try {
+            await firstValueFrom(
+              this.http
+                .delete<void>(`${this.apiBase}/uploads/${remoteFileId}/abort`)
+                .pipe(timeout(5000)),
+            );
+          } catch {
+            /* best effort */
+          }
+          return null;
+        }
         status.set('uploading');
 
         if (init.uploadMode === 'PRESIGNED_DIRECT' && init.presignedUploadUrl) {
@@ -333,10 +348,14 @@ export class SecureFileService {
         progress.set(95);
 
         const metadata = await firstValueFrom(
-          this.http.post<SecureFileMetadata>(`${this.apiBase}/uploads/${init.fileId}/complete`, {}),
+          this.http
+            .post<SecureFileMetadata>(`${this.apiBase}/uploads/${init.fileId}/complete`, {})
+            .pipe(timeout(60000)),
         );
 
         if (cancelled) return null;
+        if (metadata.estado !== 'limpio')
+          throw new Error('El archivo no terminó su verificación. Reintenta la carga.');
         progress.set(100);
         status.set('clean');
         result.set(metadata);
@@ -351,6 +370,17 @@ export class SecureFileService {
           (err.status === 415 || err.status === 422 || err.status === 400);
         status.set(isSecurityRejection ? 'rejected' : 'error');
         error.set(message);
+        if (remoteFileId) {
+          try {
+            await firstValueFrom(
+              this.http
+                .delete<void>(`${this.apiBase}/uploads/${remoteFileId}/abort`)
+                .pipe(timeout(5000)),
+            );
+          } catch {
+            /* best effort */
+          }
+        }
         return null;
       }
     })();
@@ -404,6 +434,8 @@ export class SecureFileService {
       const xhr = new XMLHttpRequest();
       registerXhr(xhr);
       xhr.open('PUT', url, true);
+      xhr.timeout = 60000;
+      xhr.ontimeout = () => reject(new Error('La carga tardó demasiado. Reintenta el archivo.'));
       xhr.setRequestHeader('x-upsert', 'true');
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable && ev.total > 0) {
@@ -446,6 +478,7 @@ export class SecureFileService {
           observe: 'events',
           reportProgress: true,
         })
+        .pipe(timeout({ each: 30000 }))
         .subscribe({
           next: (event) => {
             if (event.type === HttpEventType.UploadProgress) {
@@ -490,6 +523,7 @@ export class SecureFileService {
   }
 
   private extractErrorMessage(err: unknown): string {
+    if (err instanceof TimeoutError) return 'La carga tardó demasiado. Reintenta el archivo.';
     if (err instanceof HttpErrorResponse) {
       if (typeof err.error?.message === 'string' && err.error.message.trim()) {
         return err.error.message;

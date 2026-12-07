@@ -429,4 +429,38 @@ describe('Mensajería privada', () => {
     expect(page.readReceiptsEnabled()).toBe(false);
     expect(toast.show).toHaveBeenCalled();
   });
+  it('does not silently send only the text when an attachment failed and supports retry', async () => {
+    const { fixture, page, api, secureFiles } = await setup();
+    await page.choose(conversation.id);
+    const handle: any = {
+      id: 'failed-upload',
+      file: new File(['png'], 'image.png', { type: 'image/png' }),
+      isImage: true,
+      previewUrl: null,
+      status: signal('error'),
+      error: signal('Antivirus no disponible'),
+      result: signal(null),
+      progress: signal(95),
+      disposePreview: vi.fn(),
+      cancel: vi.fn(),
+      done: Promise.resolve(null),
+    };
+    page.pendingUploads.set([handle]);
+    page.draft = 'Foto del partido';
+    fixture.detectChanges();
+    await page.send();
+    expect(api.send).not.toHaveBeenCalled();
+    expect(page.draft).toBe('Foto del partido');
+    expect(page.actionError()).toContain('Reintenta');
+    const replacement = { ...handle, id: 'retry', status: signal('uploading') };
+    secureFiles.uploadFile.mockReturnValueOnce(replacement);
+    page.retryPendingUpload(handle);
+    expect(secureFiles.uploadFile).toHaveBeenCalledWith(handle.file, {
+      context: 'CHAT_MESSAGE',
+      resourceId: conversation.id,
+    });
+    expect(page.pendingUploads()[0]).toBe(replacement);
+    expect(handle.disposePreview).toHaveBeenCalledOnce();
+    fixture.destroy();
+  });
 });

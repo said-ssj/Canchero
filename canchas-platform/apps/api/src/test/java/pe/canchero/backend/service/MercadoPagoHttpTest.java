@@ -8,6 +8,7 @@ import pe.canchero.backend.config.ApiAuthorizationInterceptor;
 import pe.canchero.backend.web.controller.MercadoPagoController;
 import pe.canchero.backend.web.controller.MercadoPagoCardController;
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 class MercadoPagoHttpTest {
@@ -39,5 +40,11 @@ class MercadoPagoHttpTest {
   cardMvc.perform(post("/api/payments/mercadopago/cards/checkouts").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
   cardMvc.perform(post("/api/payments/mercadopago/cards/checkouts/11111111-1111-1111-1111-111111111111/pay").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
   verifyNoInteractions(cards);
+ }
+ @Test void exposesOnlySafePaymentNotCreatedMarkerForAnExplicitRejection() throws Exception {
+  var controller=new MercadoPagoCardController(mock(MercadoPagoCardService.class));
+  var response=controller.error(new MercadoPagoClient.CardRequestRejected(400));
+  assertEquals(400,response.getStatusCode().value());
+  assertEquals("not_created",((Map<?,?>)response.getBody()).get("paymentStatus"));
  }
 }

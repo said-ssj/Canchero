@@ -11,6 +11,8 @@ spring:
       validation-timeout: ${DB_VALIDATION_TIMEOUT_MS:3000}
       maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
       minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      max-lifetime: ${DB_MAX_LIFETIME_MS:240000}
+      keepalive-time: ${DB_KEEPALIVE_TIME_MS:60000}
   jpa:
     hibernate:
       ddl-auto: none

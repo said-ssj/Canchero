@@ -29,9 +29,11 @@
           }
         </section>
       }
-      <p class="test-notice">
-        Modo prueba: utiliza únicamente los datos de prueba de Mercado Pago.
-      </p>
+      @if (config()?.testMode) {
+        <p class="test-notice">
+          Modo prueba: utiliza únicamente los datos de prueba de Mercado Pago.
+        </p>
+      }
       @if (loading() || processing()) {
         <mat-progress-bar mode="indeterminate" aria-label="Consultando el pago" />
       }
@@ -44,7 +46,11 @@
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
-      <div [id]="mountId" [hidden]="!config() || (!canFill() && !session()?.paymentId)"></div>
+      <div
+        class="secure-card-form"
+        [id]="mountId"
+        [hidden]="!config() || (!canFill() && !session()?.paymentId)"
+      ></div>
       @if (config() && canFill() && !ready() && !error()) {
         <p role="status">Preparando el formulario seguro…</p>
       }

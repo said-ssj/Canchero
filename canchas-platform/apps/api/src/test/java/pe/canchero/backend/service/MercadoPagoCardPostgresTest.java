@@ -92,4 +92,16 @@ class MercadoPagoCardPostgresTest {
    verify(f.client,times(1)).createCardPayment(anyMap(),anyString());
   } finally {pool.shutdownNow();}
  }
+ @Test void explicitProviderRejectionDoesNotLockReservationOrRetryTheSameAttempt() {
+  UUID root=prepare(), attempt=UUID.randomUUID();
+  when(f.client.createCardPayment(anyMap(),anyString())).thenThrow(new MercadoPagoClient.CardRequestRejected(400));
+  assertThrows(MercadoPagoClient.CardRequestRejected.class,()->cards.pay(root,request(attempt),PLAYER_1));
+  assertEquals("rechazado",cards.session(root,PLAYER_1).status());
+  assertNull(f.service.state(root,PLAYER_1).passToken());
+  assertThrows(MercadoPagoClient.CardRequestRejected.class,()->cards.pay(root,request(attempt),PLAYER_1));
+  verify(f.client,times(1)).createCardPayment(anyMap(),anyString());
+  reset(f.client);
+  payment(root,"approved");
+  assertEquals("aprobado",cards.pay(root,request(UUID.randomUUID()),PLAYER_1).reservation().estado());
+ }
 }

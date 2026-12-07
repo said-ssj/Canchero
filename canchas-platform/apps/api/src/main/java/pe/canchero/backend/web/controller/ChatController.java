@@ -1,10 +1,13 @@
 package pe.canchero.backend.web.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import pe.canchero.backend.service.ChatService;
 import pe.canchero.backend.web.dto.AuthUserDto;
+import pe.canchero.backend.web.dto.ErrorResponse;
 
 import java.util.*;
 
@@ -161,6 +164,13 @@ public class ChatController {
     @DeleteMapping("/users/{id}/block")
     public void unblock(@RequestAttribute("auth.user") AuthUserDto user, @PathVariable UUID id) {
         service.block(user, id, false);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode())
+                .cacheControl(CacheControl.noStore())
+                .body(new ErrorResponse(ex.getReason()));
     }
 
     private static String resolveClientIp(HttpServletRequest request) {

@@ -13,6 +13,43 @@ interface GoogleId {
 }
 
 let loading: Promise<GoogleId> | undefined;
+let initialized: Promise<{ gis: GoogleId }> | undefined;
+let configuredClientId: string | undefined;
+let receiver: ((credential: string, nonce: string) => void) | undefined;
+
+/** GIS is global to the page. Route changes replace only the active receiver, not initialize(). */
+export async function connectGoogleIdentity(
+  clientId: string,
+  callback: (credential: string, nonce: string) => void,
+): Promise<{ gis: GoogleId; dispose: () => void }> {
+  if (configuredClientId && configuredClientId !== clientId)
+    throw new Error('Google ya está configurado para otro cliente.');
+  configuredClientId = clientId;
+  initialized ??= Promise.all([loadGoogleIdentity(), createNonce()])
+    .then(([gis, nonce]) => {
+      gis.initialize({
+        client_id: clientId,
+        ux_mode: 'popup',
+        use_fedcm_for_button: true,
+        nonce: nonce.hashed,
+        callback: ({ credential }) => receiver?.(credential, nonce.raw),
+      });
+      return { gis };
+    })
+    .catch((error: unknown) => {
+      initialized = undefined;
+      configuredClientId = undefined;
+      throw error;
+    });
+  const { gis } = await initialized;
+  receiver = callback;
+  return {
+    gis,
+    dispose: () => {
+      if (receiver === callback) receiver = undefined;
+    },
+  };
+}
 
 export function loadGoogleIdentity(): Promise<GoogleId> {
   const current = (window as any).google?.accounts?.id as GoogleId | undefined;
